@@ -13,9 +13,9 @@ const merchandisingSections = {
   },
   checkoutAddons: {
     title: "结算加购", newLabel: "新建加购组", itemLabel: "加购配件",
-    description: "为本次结算中的指定校服单品配置可加购配件、优惠价和每单额度。",
+    description: "选择结算时可加购的配件，设置加购价、每单优惠件数和生效时间。",
     statuses: ["草稿", "待生效", "生效中", "已到期", "已停用"], activate: "发布", deactivate: "停用",
-    columns: ["加购组名称", "触发单品", "加购配件", "状态", "生效时间（澳门）", "最近更新", "操作"],
+    columns: ["加购组名称", "加购配件", "状态", "生效时间（澳门）", "最近更新", "操作"],
   },
 };
 const merchandisingStorageKey = "mc-mall-admin-merchandising-v1";
@@ -37,7 +37,6 @@ function initialMerchandising() {
   const common = {
     storeId: StoreDiscounts.demoStoreId, status: "active",
     updatedAt: "2026-12-03T02:00:00Z",
-    history: [{ action: "初始化演示配置", operator: "演示数据", at: "2026-12-03T02:00:00Z" }],
   };
   return [
     { ...common, id: "bundle-summer", type: "bundles", name: "圣若瑟夏季校服套装",
@@ -53,8 +52,8 @@ function initialMerchandising() {
       items: [{ productId: "spu-winter-coat", quantity: "2", specs: ["SKU-COAT-NV-2026"] }] },
     { ...common, id: "recommendation-summer", type: "recommendations", name: "圣若瑟夏季校服搭配",
       items: ["spu-sjs-shirt", "spu-sjs-shorts", "spu-uniform-socks"].map((productId) => ({ productId })) },
-    { ...common, id: "add-on-uniform", type: "checkoutAddons", name: "校服订单配件加购",
-      startsAt: "2026-12-03T10:00", endsAt: "", triggers: ["spu-sjs-shirt", "spu-winter-coat"],
+    { ...common, id: "add-on-uniform", type: "checkoutAddons", name: "结算配件加购",
+      startsAt: "2026-12-03T10:00", endsAt: "",
       items: [
         { productId: "spu-uniform-socks", price: "15", limit: "2" },
         { productId: "spu-uniform-belt", price: "39", limit: "1" },
@@ -65,7 +64,8 @@ function initialMerchandising() {
 function readMerchandising() {
   try {
     const records = JSON.parse(localStorage.getItem(merchandisingStorageKey));
-    if (Array.isArray(records)) return records;
+    // Drop retired fields when loading configurations saved by the earlier prototype.
+    if (Array.isArray(records)) return records.map(({ history, triggers, ...record }) => record);
   } catch {
     // Keep demo records available if browser storage is disabled.
   }
@@ -109,12 +109,6 @@ function merchProduct(id) {
 
 function isMerchAccessory(product) {
   return product.categoryId === "cat-school-accessories";
-}
-
-function isMerchUniform(product) {
-  const schoolCategory = getCategoryPath(product.categoryId).split(" / ")[0] === "校服产品";
-  const schoolUnit = product.unitIds.some((id) => units.some((unit) => unit.id === id && unit.type === "学校"));
-  return !isMerchAccessory(product) && (schoolCategory || schoolUnit);
 }
 
 function merchSaleType(product) {
@@ -198,7 +192,7 @@ function merchListCells(record) {
   if (record.type === "recommendations") {
     return `<td>${summary}</td><td>${record.items.length} 款商品<small class="merch-ellipsis" title="${escapeHtml(names)}">${escapeHtml(names)}</small></td>${state}`;
   }
-  return `<td>${summary}</td><td>${record.triggers.length} 款</td><td>${record.items.length} 款</td>${state}
+  return `<td>${summary}</td><td>${record.items.length} 款</td>${state}
     <td>${escapeHtml(merchDate(record.startsAt))}<small>${record.endsAt ? "至 " + escapeHtml(merchDate(record.endsAt)) : "长期有效"}</small></td>`;
 }
 
@@ -236,7 +230,7 @@ function renderMerchandising(type) {
     const canEditRecord = canEdit && (record.status !== "active" || canPublish);
     const action = inactive ? section.activate : section.deactivate;
     const validation = record.status === "active" ? merchValidation(record) : null;
-    const hasItemIssues = validation && (validation.items.length || validation.triggers.length);
+    const hasItemIssues = validation?.items.length;
     return `<tr data-record-id="${escapeHtml(record.id)}">
       ${merchListCells(record)}
       <td>${escapeHtml(merchUpdated(record))}${hasItemIssues ? '<small class="merch-warning-text">商品需核对</small>' : ""}</td>
@@ -260,7 +254,7 @@ function renderMerchandising(type) {
 }
 
 function merchValidation(record) {
-  const result = { fields: [], items: [], triggers: [] };
+  const result = { fields: [], items: [] };
   const { type, items } = record;
   if (!record.name.trim()) result.fields.push("请填写名称。");
   if (type === "bundles") {
@@ -276,17 +270,15 @@ function merchValidation(record) {
     } else if (record.endsAt && merchTimestamp(record.endsAt) <= Date.now()) {
       result.fields.push("结束时间已过，请调整活动时间。");
     }
-    if (!record.triggers.length) result.fields.push("请添加至少一个触发校服单品。");
-    for (const id of record.triggers) {
-      const product = merchProduct(id);
-      if (!product || !isMerchUniform(product) || !isMerchSaleable(product)) {
-        result.triggers.push({ id, message: "触发单品已不可售或不再属于校服，请调整选品。" });
-      }
-    }
   }
   const min = type === "recommendations" ? 2 : 1;
   if (new Set(items.map((item) => item.productId)).size < min) {
-    result.fields.push(type === "recommendations" ? "请添加至少两个不同的本店商品。" : "请添加至少一个商品。");
+    const missingItems = {
+      bundles: "请添加至少一个商品。",
+      recommendations: "请添加至少两个不同的本店商品。",
+      checkoutAddons: "请添加至少一款配件。",
+    };
+    result.fields.push(missingItems[type]);
   }
   for (const item of items) {
     const product = merchProduct(item.productId);
@@ -330,9 +322,9 @@ function merchInput(record, key, type = "text", attrs = "") {
 }
 
 function emptyMerchRecord(type) {
-  const record = { type, name: "", storeId: currentStoreId, items: [], status: "draft", history: [] };
+  const record = { type, name: "", storeId: currentStoreId, items: [], status: "draft" };
   if (type === "bundles") Object.assign(record, { unitId: "", categoryId: "", price: "", saleType: "现售", deliveryDate: "", image: "", details: "" });
-  if (type === "checkoutAddons") Object.assign(record, { startsAt: "", endsAt: "", triggers: [] });
+  if (type === "checkoutAddons") Object.assign(record, { startsAt: "", endsAt: "" });
   return record;
 }
 
@@ -360,21 +352,6 @@ function renderMerchFields(record) {
     <div class="merch-wide">${merchField("套餐详情", "details", `<textarea id="merch-details" name="details" rows="3" maxlength="2000" placeholder="填写套餐介绍、尺码或交付说明">${escapeHtml(record.details)}</textarea>`)}</div>`;
 }
 
-function merchEditorSection(title, key, hint) {
-  return `<section class="merch-form-section">
-    <div class="merch-section-title"><div><h4>${title}</h4><p class="form-hint">${hint}</p></div>
-      <button class="ghost-btn compact" type="button" data-merch-editor-action="pick" data-scope="${key}">添加商品</button>
-    </div><div id="merch-${key}-rows"></div>
-  </section>`;
-}
-
-function merchHistory(record) {
-  if (!record.history.length) return "";
-  const entries = [...record.history].reverse().map((entry) =>
-    `<li><strong>${escapeHtml(entry.action)}</strong><span>${escapeHtml(entry.operator)}</span><time datetime="${escapeHtml(entry.at)}">${escapeHtml(merchUpdated({ updatedAt: entry.at }))}</time></li>`).join("");
-  return `<details class="merch-form-section merch-history"><summary>操作记录</summary><ul>${entries}</ul></details>`;
-}
-
 function openMerchEditor(type, record) {
   if (!canUseMerchandising(type)) return;
   const canPublish = canUseMerchandising(type, "publish");
@@ -393,9 +370,12 @@ function openMerchEditor(type, record) {
     <section class="merch-form-section"><h4>基本信息</h4><div class="merch-fields">${renderMerchFields(merchDraft.record)}</div>
       ${type === "bundles" ? '<p class="merch-rule-note">评审演示 · 组成项采用相同销售类型，现售与预售混配规则待确认。</p>' : ""}
     </section>
-    ${type === "checkoutAddons" ? merchEditorSection("触发校服单品", "triggers", "仅当指定校服单品参与本次结算时触发。固定套餐内的校服不触发。") : ""}
-    ${merchEditorSection(section.itemLabel, "items", hints[type])}
-    </fieldset>${merchHistory(merchDraft.record)}`;
+    <section class="merch-form-section">
+      <div class="merch-section-title"><div><h4>${section.itemLabel}</h4><p class="form-hint">${hints[type]}</p></div>
+        <button class="ghost-btn compact" type="button" data-merch-editor-action="pick">${type === "checkoutAddons" ? "添加配件" : "添加商品"}</button>
+      </div><div id="merch-items-rows"></div>
+    </section>
+    </fieldset>`;
   const active = record?.status === "active";
   document.querySelector("#merchEditorActions").innerHTML = `
     <button class="ghost-btn" type="button" data-close-merch>${editable ? "取消" : "关闭"}</button>
@@ -413,10 +393,10 @@ function merchItemLabel(product, id) {
   return `<div class="merch-item-name">${image}<div><strong>${escapeHtml(product?.name || "商品不可用")}</strong><small>${escapeHtml(product?.spuCode || id)}</small></div></div>`;
 }
 
-function merchItemActions(index, count, ordered = true) {
+function merchItemActions(index, count) {
   return `<div class="merch-item-actions">
-    ${ordered ? `<button class="ghost-btn tiny" type="button" data-merch-editor-action="up" aria-label="上移第 ${index + 1} 项"${index === 0 ? " disabled" : ""}>上移</button>
-    <button class="ghost-btn tiny" type="button" data-merch-editor-action="down" aria-label="下移第 ${index + 1} 项"${index === count - 1 ? " disabled" : ""}>下移</button>` : ""}
+    <button class="ghost-btn tiny" type="button" data-merch-editor-action="up" aria-label="上移第 ${index + 1} 项"${index === 0 ? " disabled" : ""}>上移</button>
+    <button class="ghost-btn tiny" type="button" data-merch-editor-action="down" aria-label="下移第 ${index + 1} 项"${index === count - 1 ? " disabled" : ""}>下移</button>
     <button class="text-btn danger-text" type="button" data-merch-editor-action="remove">移除</button>
   </div>`;
 }
@@ -461,12 +441,11 @@ function renderMerchIssues() {
   const record = merchDraft.record;
   const issues = merchValidation(record);
   for (const row of merchEditorBody.querySelectorAll("[data-merch-item]")) {
-    const group = row.dataset.merchItem;
     const index = Number(row.dataset.index);
-    const id = group === "items" ? record.items[index].productId : record.triggers[index];
-    const fieldIssue = issues[group].find((issue) => issue.id === id)?.message || "";
+    const id = record.items[index].productId;
+    const fieldIssue = issues.items.find((issue) => issue.id === id)?.message || "";
     const product = merchProduct(id);
-    const filtered = group === "items" && record.type === "recommendations" && product && !isMerchSaleable(product);
+    const filtered = record.type === "recommendations" && product && !isMerchSaleable(product);
     const message = fieldIssue || (filtered ? "该商品当前不可售，客户详情页会过滤此推荐。" : "");
     row.querySelector(".merch-item-warning").textContent = message;
     row.classList.toggle("merch-item-invalid", Boolean(message));
@@ -484,21 +463,14 @@ function renderMerchItems() {
       </div>${merchItemFields(record.type, item, product)}
       <p class="merch-item-warning"></p>
     </article>`;
-  }).join("") || '<p class="merch-empty">尚未添加商品</p>';
-  if (record.type === "checkoutAddons") {
-    document.querySelector("#merch-triggers-rows").innerHTML = record.triggers.map((id, index) =>
-      `<article class="merch-item" data-merch-item="triggers" data-index="${index}">
-        <div class="merch-item-header">${merchItemLabel(merchProduct(id), id)}${editable ? merchItemActions(index, record.triggers.length, false) : ""}</div>
-        <p class="merch-item-warning"></p>
-      </article>`).join("") || '<p class="merch-empty">尚未添加触发单品</p>';
-  }
+  }).join("") || `<p class="merch-empty">尚未添加${record.type === "checkoutAddons" ? "配件" : "商品"}</p>`;
   renderMerchCover(record);
   renderMerchIssues();
 }
 
-function openMerchPicker(scope) {
-  merchSelection = { scope, selected: new Set(), page: 1 };
-  const label = scope === "triggers" ? "触发校服单品" : merchandisingSections[merchDraft.record.type].itemLabel;
+function openMerchPicker() {
+  merchSelection = { selected: new Set(), page: 1 };
+  const label = merchandisingSections[merchDraft.record.type].itemLabel;
   document.querySelector("#merchPickerTitle").textContent = "选择" + label;
   merchPickerSearch.value = "";
   renderMerchPicker();
@@ -507,14 +479,13 @@ function openMerchPicker(scope) {
 }
 
 function renderMerchPicker() {
-  const { scope, selected } = merchSelection;
+  const { selected } = merchSelection;
   const record = merchDraft.record;
   const keyword = merchPickerSearch.value.trim().toLowerCase();
-  const existing = new Set(scope === "triggers" ? record.triggers : record.items.map((item) => item.productId));
+  const existing = new Set(record.items.map((item) => item.productId));
   const matches = storeMerchProducts().filter((product) => {
     if (existing.has(product.id)) return false;
-    if (scope === "triggers" && (!isMerchUniform(product) || !isMerchSaleable(product))) return false;
-    if (scope === "items" && record.type === "checkoutAddons" &&
+    if (record.type === "checkoutAddons" &&
         (!isMerchAccessory(product) || product.status !== "上架" || !isMerchSaleable(product))) return false;
     return [product.name, product.spuCode, ...product.skus.map((sku) => sku.code)].join(" ").toLowerCase().includes(keyword);
   });
@@ -543,15 +514,11 @@ function addMerchPickedProducts() {
   for (const id of merchSelection.selected) {
     const product = merchProduct(id);
     if (!product) continue;
-    if (merchSelection.scope === "triggers") {
-      record.triggers.push(id);
-    } else {
-      const item = { productId: id };
-      if (record.type === "bundles") Object.assign(item, { quantity: "1", specs: product.skus
-        .filter((sku) => canSellMerchSku(product, sku)).map((sku) => sku.code) });
-      if (record.type === "checkoutAddons") Object.assign(item, { price: "", limit: "1" });
-      record.items.push(item);
-    }
+    const item = { productId: id };
+    if (record.type === "bundles") Object.assign(item, { quantity: "1", specs: product.skus
+      .filter((sku) => canSellMerchSku(product, sku)).map((sku) => sku.code) });
+    if (record.type === "checkoutAddons") Object.assign(item, { price: "", limit: "1" });
+    record.items.push(item);
   }
   merchPicker.close();
   renderMerchItems();
@@ -559,16 +526,17 @@ function addMerchPickedProducts() {
 
 function merchValidationMessages(record) {
   const issues = merchValidation(record);
-  return [...issues.fields, ...[...issues.triggers, ...issues.items].map((issue) =>
+  return [...issues.fields, ...issues.items.map((issue) =>
     `${merchProduct(issue.id)?.name || issue.id} · ${issue.message}`)];
 }
 
 function saveMerchRecord(record, intent) {
   const { type } = record;
   const section = merchandisingSections[type];
-  const previous = record.id && merchRecord(type, record.id);
+  const records = readMerchandising();
+  const previous = records.find((item) => item.type === type && item.id === record.id && item.storeId === currentStoreId);
   if (record.storeId !== currentStoreId || (record.id && !previous)) return "配置已变更，请返回列表重新打开。";
-  if (record.id && JSON.stringify(previous.history) !== JSON.stringify(record.history)) return "配置已更新，请返回列表重新打开。";
+  if (previous && previous.updatedAt !== record.updatedAt) return "配置已更新，请返回列表重新打开。";
   if (intent === "draft" && (!canUseMerchandising(type, "edit") || previous?.status === "active")) return "当前账号无法保存此草稿。";
   if (intent !== "draft" && !canUseMerchandising(type, "publish")) return "当前账号无法操作此状态。";
   if (intent === "activate") {
@@ -579,13 +547,12 @@ function saveMerchRecord(record, intent) {
   const nextStatus = { draft: "draft", activate: "active", deactivate: "inactive" }[intent];
   const action = intent === "draft" ? "保存草稿" : intent === "deactivate" ? section.deactivate :
     previous?.status === "active" && merchStatus(previous) !== "已到期" ? "保存更新" : section.activate;
-  const updatedAt = new Date().toISOString();
-  const next = { ...record, id: record.id || crypto.randomUUID(), status: nextStatus, updatedAt,
-    history: [...record.history, { action, operator: getEmployeeById(currentEmployeeId).name, at: updatedAt }] };
+  const nextTime = Math.max(Date.now(), (Date.parse(previous?.updatedAt) || 0) + 1);
+  const next = { ...record, id: record.id || crypto.randomUUID(), status: nextStatus, updatedAt: new Date(nextTime).toISOString() };
   if (type === "bundles" && next.saleType === "现售") next.deliveryDate = "";
-  const records = readMerchandising().filter((item) => item.id !== next.id || item.storeId !== currentStoreId);
+  const remaining = records.filter((item) => item !== previous);
   try {
-    localStorage.setItem(merchandisingStorageKey, JSON.stringify([...records, next]));
+    localStorage.setItem(merchandisingStorageKey, JSON.stringify([...remaining, next]));
   } catch {
     return "浏览器存储空间不足或不可用。请缩小主图后重试。";
   }
@@ -653,12 +620,7 @@ function updateMerchRecommendationPreview(record) {
 }
 
 function merchPreviewAddons(record) {
-  const triggers = record.triggers.map(merchProduct).filter(isMerchSaleable).map((product) => [product.id, product.name + " · " + merchSaleType(product)]);
-  return `<label class="merch-field">模拟本次结算商品<select id="merchPreviewTrigger">
-    ${merchOptions([...triggers, ["only-bundle", "仅含固定套餐（套餐内有校服）"], ["no-trigger", "未选中触发校服单品"]], triggers[0]?.[0] || "no-trigger")}
-  </select></label>
-  <p class="merch-list-message" id="merchPreviewNotice" role="status"></p>
-  <div id="merchPreviewOffer" class="merch-preview-results">
+  return `<div class="merch-preview-results">
     <h4>可选加购配件</h4>
     ${record.items.map((item) => {
       const product = merchProduct(item.productId);
@@ -680,13 +642,6 @@ function merchPreviewAddons(record) {
 }
 
 function updateMerchAddonPreview(record) {
-  const trigger = merchProduct(document.querySelector("#merchPreviewTrigger").value);
-  const eligible = isMerchSaleable(trigger);
-  const notice = document.querySelector("#merchPreviewNotice");
-  notice.hidden = eligible && trigger.status !== "预售";
-  notice.textContent = eligible ? "加购配件将随预售校服到齐后一起交付，包含按正常售价计价的超额件数。" : "本次结算未包含指定校服单品，不展示加购配件。";
-  document.querySelector("#merchPreviewOffer").hidden = !eligible;
-  if (!eligible) return;
   let total = 0;
   let hasInvalidQuantity = false;
   for (const row of merchPreviewBody.querySelectorAll("[data-preview-product]")) {
@@ -807,14 +762,14 @@ merchForm.addEventListener("click", (event) => {
   const action = button.dataset.merchEditorAction;
   if (action === "preview") return openMerchPreview(record);
   if (!editable) return;
-  if (action === "pick") return openMerchPicker(button.dataset.scope);
+  if (action === "pick") return openMerchPicker();
   if (action === "clear-image") {
     record.image = "";
     document.querySelector("#merch-image").value = "";
     return renderMerchCover(record);
   }
   const row = button.closest("[data-merch-item]");
-  const items = record[row.dataset.merchItem];
+  const { items } = record;
   const index = Number(row.dataset.index);
   if (action === "remove") items.splice(index, 1);
   else {

@@ -342,23 +342,8 @@
   display: none;
 }
 
-.merch-history summary,
 .merch-preview-warning summary {
   cursor: pointer;
-}
-
-.merch-history ul {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-}
-
-.merch-history li {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 6px 0;
-  border-top: 1px solid #edf0f3;
-  font-size: 13px;
 }
 
 .merch-footer {
@@ -440,8 +425,7 @@
   gap: 10px;
 }
 
-.merch-preview-results,
-#merchPreviewNotice {
+.merch-preview-results {
   margin-top: 12px;
 }
 
