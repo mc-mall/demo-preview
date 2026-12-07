@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MC 门店收银管理系统原型</title>
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./merchandising.css" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -58,6 +59,8 @@
             <button class="nav-item sub-item" data-page="products">
               商品列表
             </button>
+            <button class="nav-item sub-item" data-page="bundles" hidden>固定套餐</button>
+            <button class="nav-item sub-item" data-page="recommendations" hidden>关联推荐</button>
             <button class="nav-item sub-item" data-page="inventoryAlerts">
               库存预警
             </button>
@@ -65,6 +68,7 @@
           <div class="nav-group collapsed hidden" data-nav-group id="discountNav">
             <button class="nav-label" type="button" aria-expanded="false"><span>◇</span>营销中心<b>⌄</b></button>
             <button class="nav-item sub-item" data-page="discounts">折扣活动</button>
+            <button class="nav-item sub-item" data-page="checkoutAddons" hidden>结算加购</button>
           </div>
           <div class="nav-group collapsed" data-nav-group>
             <button class="nav-label" type="button" aria-expanded="false"><span>≡</span>订单中心<b>⌄</b></button>
@@ -321,6 +325,10 @@
             <div id="discountPagination" class="pagination-bar"></div>
           </section>
         </section>
+
+        <section id="bundlesPage" class="page-panel hidden" data-merch-page="bundles" aria-label="固定套餐"></section>
+        <section id="recommendationsPage" class="page-panel hidden" data-merch-page="recommendations" aria-label="关联推荐"></section>
+        <section id="checkoutAddonsPage" class="page-panel hidden" data-merch-page="checkoutAddons" aria-label="结算加购"></section>
 
         <section id="ordersPage" class="page-panel hidden">
           <div class="order-layout">
@@ -1610,8 +1618,58 @@
       </form>
     </dialog>
 
+    <dialog id="merchEditor" class="manage-dialog merch-editor" aria-labelledby="merchEditorTitle">
+      <div class="dialog-head">
+        <div><h3 id="merchEditorTitle"></h3><p class="form-hint" id="merchEditorStore"></p></div>
+        <button class="icon-btn" type="button" data-close-merch aria-label="关闭">×</button>
+      </div>
+      <form id="merchForm" novalidate>
+        <div class="merch-editor-scroll" id="merchEditorBody"></div>
+        <div class="merch-footer">
+          <p role="alert" id="merchError"></p>
+          <div id="merchEditorActions" class="dialog-actions"></div>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="merchPicker" class="manage-dialog merch-picker" aria-labelledby="merchPickerTitle">
+      <div class="dialog-head">
+        <h3 id="merchPickerTitle"></h3>
+        <button class="icon-btn" type="button" data-close-merch aria-label="关闭">×</button>
+      </div>
+      <label class="search-box merch-picker-search"><span>⌕</span><input type="search" placeholder="搜索商品名称、SPU 或 SKU" aria-label="搜索本店商品" /></label>
+      <div class="table-wrap merch-picker-scroll">
+        <table><thead><tr><th scope="col">选择</th><th scope="col">商品</th><th scope="col">销售状态</th><th scope="col">正常售价</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="dialog-actions merch-picker-actions">
+        <button class="ghost-btn tiny" type="button" data-merch-picker-page="-1">上一页</button>
+        <span id="merchPickerPage"></span>
+        <button class="ghost-btn tiny" type="button" data-merch-picker-page="1">下一页</button>
+        <span id="merchPickedCount" role="status"></span>
+        <button class="primary-btn" type="button" id="merchPickerAdd">加入配置</button>
+      </div>
+    </dialog>
+    <dialog id="merchPreview" class="manage-dialog merch-preview" aria-labelledby="merchPreviewTitle">
+      <div class="dialog-head">
+        <h3 id="merchPreviewTitle">客户视角预览</h3>
+        <button class="icon-btn" type="button" data-close-merch aria-label="关闭">×</button>
+      </div>
+      <div id="merchPreviewBody" class="merch-preview-scroll"></div>
+      <div class="dialog-actions"><button class="ghost-btn" type="button" data-close-merch>返回</button></div>
+    </dialog>
+    <dialog id="merchConfirm" class="manage-dialog" aria-labelledby="merchConfirmTitle">
+      <form method="dialog" class="dialog-form">
+        <div class="dialog-head"><h3 id="merchConfirmTitle"></h3></div>
+        <p id="merchConfirmMessage"></p>
+        <div class="dialog-actions">
+          <button class="ghost-btn" type="submit" value="cancel" autofocus>取消</button>
+          <button class="primary-btn" type="submit" value="confirm" id="merchConfirmButton">确认</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="../shared/store-discounts.js"></script>
     <script src="./app.js"></script>
     <script src="./discounts.js"></script>
+    <script src="./merchandising.js"></script>
   </body>
 </html>

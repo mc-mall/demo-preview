@@ -17,6 +17,7 @@ const categories = [
   { id: "cat-school", parentId: null, name: "校服产品" },
   { id: "cat-school-summer", parentId: "cat-school", name: "夏季校服" },
   { id: "cat-school-short", parentId: "cat-school-summer", name: "短袖衬衫" },
+  { id: "cat-school-accessories", parentId: "cat-school", name: "校服配件" },
   { id: "cat-sports", parentId: null, name: "运动产品" },
   { id: "cat-sports-team", parentId: "cat-sports", name: "球队服装" },
   { id: "cat-sports-jersey", parentId: "cat-sports-team", name: "比赛球衣" },
@@ -94,9 +95,45 @@ let products = [
       { id: "sku-coat-navy", code: "SKU-COAT-NV-2026", barcode: "6901004001019", spec: "藏青 / 男女款 / 冬季", price: 388, stock: 260, warning: 30, saleable: true },
     ],
   },
+  {
+    id: "spu-sjs-shorts",
+    spuCode: "SPU-SJS-SHORTS-002",
+    name: "圣若瑟夏季校服短裤",
+    categoryId: "cat-school-summer",
+    unitIds: ["unit-sjs"],
+    thumb: makeThumb("#e6f4ff", "#1769A8", "短裤"),
+    status: "上架",
+    skus: [
+      { id: "sku-sjs-shorts-140", code: "SKU-SJS-SHORTS-140", spec: "藏青 / 140", price: 138, stock: 36, warning: 5, saleable: true },
+      { id: "sku-sjs-shorts-150", code: "SKU-SJS-SHORTS-150", spec: "藏青 / 150", price: 138, stock: 28, warning: 5, saleable: true },
+    ],
+  },
+  {
+    id: "spu-uniform-socks",
+    spuCode: "SPU-ACC-SOCKS-001",
+    name: "白色校服棉袜",
+    categoryId: "cat-school-accessories",
+    unitIds: ["unit-sjs", "unit-pui-ching"],
+    thumb: makeThumb("#e6f4ff", "#1769A8", "棉袜"),
+    status: "上架",
+    skus: [
+      { id: "sku-socks-sm", code: "SKU-ACC-SOCKS-SM", spec: "白色 / 19–22 cm", price: 25, stock: 80, warning: 10, saleable: true },
+      { id: "sku-socks-lg", code: "SKU-ACC-SOCKS-LG", spec: "白色 / 23–26 cm", price: 25, stock: 60, warning: 10, saleable: true },
+    ],
+  },
+  {
+    id: "spu-uniform-belt",
+    spuCode: "SPU-ACC-BELT-002",
+    name: "黑色校服皮带",
+    categoryId: "cat-school-accessories",
+    unitIds: ["unit-sjs", "unit-ho-kong"],
+    thumb: makeThumb("#e6f4ff", "#1769A8", "皮带"),
+    status: "上架",
+    skus: [{ id: "sku-belt-free", code: "SKU-ACC-BELT-FREE", spec: "黑色 / 均码", price: 59, stock: 48, warning: 8, saleable: true }],
+  },
 ];
 
-// The two existing in-stock products plus these fixtures make 500 SPUs available for bulk selection.
+// Additional fixtures for the bulk discount picker.
 const discountDemoGroups = [
   { categoryId: "cat-sports-jersey", unitId: "unit-macau-youth", count: 160, price: 168, names: ["训练短袖", "比赛球衣", "球队长裤", "训练外套"] },
   { categoryId: "cat-school-short", unitId: "unit-sjs", count: 119, price: 148, names: ["夏季校服衬衫", "轻薄校服衬衫", "短袖校服衬衫"] },
@@ -400,6 +437,14 @@ const afterSales = [
   },
 ];
 
+function merchandisingPermissions(id, name) {
+  return { id, name, apis: [
+    { id: `${id}_view`, name: "查看配置" },
+    { id: `${id}_edit`, name: "编辑配置" },
+    { id: `${id}_publish`, name: "发布或停用" },
+  ] };
+}
+
 const permissionCatalog = [
   {
     group: "工作台",
@@ -411,12 +456,15 @@ const permissionCatalog = [
     group: "商品中心",
     pages: [
       { id: "products", name: "商品列表", apis: [{ id: "product_query", name: "查询" }, { id: "product_detail", name: "查看详情" }, { id: "product_create", name: "新建" }, { id: "product_update", name: "修改" }, { id: "product_export", name: "导出" }] },
+      merchandisingPermissions("bundles", "固定套餐"),
+      merchandisingPermissions("recommendations", "关联推荐"),
       { id: "inventoryAlerts", name: "库存预警", apis: [{ id: "inventory_query", name: "查询" }, { id: "inventory_restock", name: "补库存" }, { id: "inventory_offsale", name: "下架" }] },
     ],
   },
   {
     group: "营销中心",
     pages: [
+      merchandisingPermissions("checkoutAddons", "结算加购"),
       { id: "discounts", name: "折扣活动", apis: [{ id: "discount_view", name: "查看活动" }, { id: "discount_edit", name: "保存草稿" }, { id: "discount_publish", name: "发布活动" }, { id: "discount_end", name: "结束活动" }] },
     ],
   },
@@ -807,6 +855,9 @@ let currentStoreId = null;
 const pagination = {
   products: { page: 1, pageSize: 15 },
   discounts: { page: 1, pageSize: 15 },
+  bundles: { page: 1, pageSize: 15 },
+  recommendations: { page: 1, pageSize: 15 },
+  checkoutAddons: { page: 1, pageSize: 15 },
   discountProducts: { page: 1, pageSize: 15 },
   discountPreview: { page: 1, pageSize: 15 },
   orders: { page: 1, pageSize: 15 },
@@ -845,7 +896,7 @@ function renderActiveStoreOptions(employee, selectedStoreId) {
 function refreshStoreScopedViews() {
   Object.keys(pagination).forEach(resetPagination);
   renderProducts();
-  renderDiscounts();
+  updateMerchandisingAccess();
   renderInventoryAlerts();
   renderOrders();
   renderPresaleOrders();
@@ -881,7 +932,7 @@ loginForm.addEventListener("submit", async (event) => {
     document.querySelector(".admin-profile strong").textContent = employee.name;
     document.querySelector(".admin-profile small").textContent = username;
     renderActiveStoreOptions(employee, currentStoreId);
-    updateDiscountAccess();
+    updateMerchandisingAccess();
     requestAnimationFrame(drawSalesChart);
     return;
   }
@@ -900,7 +951,7 @@ document.querySelector("#logoutBtn").addEventListener("click", () => {
   delete adminView.dataset.storeId;
   currentEmployeeId = null;
   currentStoreId = null;
-  updateDiscountAccess();
+  updateMerchandisingAccess();
   activeStoreSelect.innerHTML = "";
   storeSwitchHint.textContent = "";
   loginForm.reset();
@@ -942,6 +993,7 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
   button.addEventListener("click", () => {
     const page = button.dataset.page;
     if (page === "discounts" && !canUseDiscounts()) return;
+    if (merchandisingSections[page] && !canUseMerchandising(page)) return;
     document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
     button.classList.add("active");
 
@@ -951,6 +1003,9 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
       products: "商品中心 / 商品列表",
       inventoryAlerts: "商品中心 / 库存预警",
       discounts: "营销中心 / 折扣活动",
+      bundles: "商品中心 / 固定套餐",
+      recommendations: "商品中心 / 关联推荐",
+      checkoutAddons: "营销中心 / 结算加购",
       orders: "订单中心 / 现货订单",
       presaleOrders: "订单中心 / 预售订单",
       afterSales: "订单中心 / 售后订单",
@@ -965,6 +1020,10 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
     productsPage.classList.toggle("hidden", page !== "products");
     inventoryAlertsPage.classList.toggle("hidden", page !== "inventoryAlerts");
     discountsPage.classList.toggle("hidden", page !== "discounts");
+    for (const key of Object.keys(merchandisingSections)) {
+      document.querySelector(`[data-merch-page="${key}"]`).classList.toggle("hidden", key !== page);
+    }
+    if (merchandisingSections[page]) renderMerchandising(page);
     ordersPage.classList.toggle("hidden", page !== "orders");
     presaleOrdersPage.classList.toggle("hidden", page !== "presaleOrders");
     afterSalesPage.classList.toggle("hidden", page !== "afterSales");
@@ -1156,6 +1215,9 @@ function renderPagination(key, total, totalPages) {
   const paginationTargets = {
     products: "productPagination",
     discounts: "discountPagination",
+    bundles: "bundlesPagination",
+    recommendations: "recommendationsPagination",
+    checkoutAddons: "checkoutAddonsPagination",
     discountProducts: "discountProductPagination",
     discountPreview: "discountPreviewPagination",
     orders: "orderPagination",
@@ -1199,6 +1261,7 @@ function renderPagination(key, total, totalPages) {
 }
 
 function renderPagedList(key) {
+  if (merchandisingSections[key]) return renderMerchandising(key);
   const renderers = {
     products: renderProducts,
     discounts: renderDiscounts,
@@ -2937,6 +3000,7 @@ function saveRole() {
     roles.unshift(nextRole);
   }
   closeRoleDialog();
+  updateMerchandisingAccess();
   refreshReferenceOptions();
   resetPagination("roles");
   renderRoles();
@@ -2947,6 +3011,7 @@ function toggleEmployeeStatus(id) {
   const employee = getEmployeeById(id);
   if (!employee) return;
   employee.status = employee.status === "停用" ? "启用" : "停用";
+  updateMerchandisingAccess();
   refreshReferenceOptions();
   renderEmployees();
   renderCustomers();
