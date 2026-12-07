@@ -300,7 +300,7 @@ let productListSourceView = "homeView";
 let unitProductSort = "综合";
 let listKind = "all";
 let detailSourceView = "productListView";
-let selectedBundleSpecs = [];
+let selectedBundleSpecs = {};
 let editingBundleLine = null;
 let checkoutLines = [];
 let checkoutSaleType = "";
@@ -664,8 +664,12 @@ function openProductDetail(product, options = {}, cartLine = null) {
   selectedProductId = product.id;
   selectedSkuId = product.skus[0].id;
   selectedQty = cartLine?.qty || 1;
-  selectedBundleSpecs = cartLine?.specs.slice() || (product.bundle ? bundleChoices(product)
-    .map((choice) => choice.skus.length === 1 && isSellable(choice.product, choice.skus[0]) ? choice.skus[0].id : "") : []);
+  selectedBundleSpecs = { ...cartLine?.specs };
+  if (product.bundle && !cartLine) {
+    for (const { product: member, skus } of bundleChoices(product)) {
+      if (skus.length === 1 && isSellable(member, skus[0])) selectedBundleSpecs[member.id] = skus[0].id;
+    }
+  }
   navigate("detailView", { ...options, backTo: detailSourceView });
 }
 
@@ -774,9 +778,9 @@ function renderDetail() {
 
 function cartWithLine(line, replaced = null, retainCheckout = false) {
   const next = cart.filter((item) => item !== replaced);
-  const specs = JSON.stringify(line.specs?.slice().sort());
+  const specs = JSON.stringify(Object.entries(line.specs || {}).sort());
   const match = next.findIndex((item) => item.productId === line.productId && item.skuId === line.skuId &&
-    JSON.stringify(item.specs?.slice().sort()) === specs && !(retainCheckout && checkoutLines.includes(item)));
+    JSON.stringify(Object.entries(item.specs || {}).sort()) === specs && !(retainCheckout && checkoutLines.includes(item)));
   if (match < 0) return [...next, { selected: true, ...line }];
   next[match] = { ...next[match], qty: next[match].qty + line.qty, selected: true };
   return next;
@@ -814,7 +818,7 @@ function quoteCartLines(lines) {
     if (!product) return [];
     const sku = getSku(product, item.skuId);
     const quote = skuQuote(sku, product.bundle ? null : StoreDiscounts.campaignFor(product, campaigns, now));
-    const components = product.bundle ? bundleComponents(product, item.specs || []) : null;
+    const components = product.bundle ? bundleComponents(product, item.specs || {}) : null;
     return [{ ...item, source: item, product, sku, components, ...quote }];
   });
 }
@@ -837,7 +841,7 @@ function checkoutQuote(rows, addons) {
   subtotal += addonTotal;
   const shipping = selectedDelivery === "澳门本地配送" && shippingBasis < 20000 ? 1500 : 0;
   const key = JSON.stringify([selectedDelivery, shipping, shippingBasis, rows.map((item) =>
-    [item.skuId, item.specs, item.qty, item.original, item.payable, item.campaign?.id]
+    [item.skuId, item.components?.map((part) => [part.sku?.id, part.quantity]), item.qty, item.original, item.payable, item.campaign?.id]
   ), addons.map((item) => [item.skuId, item.qty, item.discounted, item.regular, item.offer?.groupId, item.total])]);
   return { subtotal, discount, shippingBasis, shipping, addonTotal, key };
 }
@@ -854,7 +858,7 @@ function renderCart() {
         <div>
           <strong>${escapeHtml(label)}</strong>
           ${item ? `
-            ${item.components ? `<small>套餐 · ${item.qty} 套</small><small>${componentDetails(item.components)}</small>` : `<small>${escapeHtml(item.sku.spec)}</small>`}
+            ${item.components ? `<small>套餐 · ${item.qty} 套</small><small>${componentDetails(item.components, item.qty)}</small>` : `<small>${escapeHtml(item.sku.spec)}</small>`}
             ${item.campaign ? `<small class="discount-price-label">限时折扣 · 本项省 ${money((item.original - item.payable) * item.qty / 100)}</small>` : ""}
             <span class="price-row"><b class="price">${money(item.payable * item.qty / 100)}</b></span>
             <div class="quantity-row">
@@ -1062,8 +1066,8 @@ function submitOrder() {
     items: rows.map((item) => ({
       productId: item.product.id, name: item.product.name, sku: item.components ? "套餐" : item.sku.spec, qty: item.qty,
       price: item.payable / 100,
-      ...(item.components && { components: item.components.map(({ product, sku }) => ({
-        productId: product.id, name: product.name, sku: sku.spec, code: sku.code,
+      ...(item.components && { components: item.components.map(({ product, sku, quantity }) => ({
+        productId: product.id, name: product.name, sku: sku.spec, code: sku.code, quantity,
       })) }),
       ...(item.campaign && { discount: {
         id: item.campaign.id, name: item.campaign.name, originalPrice: item.original / 100,
@@ -1184,7 +1188,7 @@ function renderOrderDetail() {
       ${order.addonDeliveryNote ? `<p class="merch-note">${escapeHtml(order.addonDeliveryNote)}</p>` : ""}
       ${order.items.map((item) => `<div class="summary-item">
         <span>${escapeHtml(item.name)}<br><small>${escapeHtml(item.sku)} × ${item.qty}</small>
-          ${item.components ? `<br><small>${item.components.map((part) => `${escapeHtml(part.name)} · ${escapeHtml(part.sku)}`).join("<br>")}</small>` : ""}
+          ${item.components ? `<br><small>${item.components.map((part) => `${escapeHtml(part.name)} · ${escapeHtml(part.sku)} × ${(part.quantity ?? 1) * item.qty}`).join("<br>")}</small>` : ""}
           ${item.addon ? `<br><small>${escapeHtml(item.addon.priceDetails)}</small>` : ""}
           ${item.discount ? `<br><small>${escapeHtml(item.discount.name)} · 原价 ${money(item.discount.originalPrice)}</small>` : ""}
         </span><strong>${money(item.lineAmount ?? StoreDiscounts.toCents(item.price) * item.qty / 100)}</strong>

@@ -58,15 +58,14 @@ function bundleProducts() {
 }
 
 function bundleChoices(product) {
-  return product.bundle.flatMap((item) => Array.from({ length: item.quantity }, (_, index) => {
-    const skus = item.product.skus.filter((sku) => item.specs.includes(sku.code));
-    return { product: item.product, skus, label: item.quantity > 1 ? `第 ${index + 1} 件` : "规格" };
+  return product.bundle.map(({ product: member, quantity, specs }) => ({
+    product: member, quantity, skus: member.skus.filter((sku) => specs.includes(sku.code)),
   }));
 }
 
 function bundleComponents(product, specs) {
-  return bundleChoices(product).map((choice, index) => ({
-    product: choice.product, sku: choice.skus.find((sku) => sku.id === specs[index]),
+  return bundleChoices(product).map(({ product: member, quantity, skus }) => ({
+    product: member, quantity, sku: skus.find((sku) => sku.id === specs[member.id]),
   }));
 }
 
@@ -78,9 +77,9 @@ function stockIssue(lines) {
   const used = new Map();
   for (const line of lines) {
     const parts = line.components || [{ product: line.product, sku: line.sku }];
-    for (const { product, sku } of parts) {
+    for (const { product, sku, quantity = 1 } of parts) {
       if (!isSellable(product, sku)) return `${product.name}${sku ? `（${sku.spec}）` : ""} 暂不可售，请调整规格或移除该商品`;
-      const total = (used.get(sku.id) || 0) + line.qty;
+      const total = (used.get(sku.id) || 0) + line.qty * quantity;
       if (total > sku.stock) return `${product.name}（${sku.spec}）可售数量不足，请调整数量`;
       used.set(sku.id, total);
     }
@@ -162,16 +161,9 @@ function homeBundleCard(product) {
   </button>`;
 }
 
-function componentDetails(components, qty = 1) {
-  const grouped = new Map();
-  for (const part of components) {
-    const key = part.sku?.id || part.product.id;
-    const existing = grouped.get(key);
-    if (existing) existing.qty += qty;
-    else grouped.set(key, { ...part, qty });
-  }
-  return [...grouped.values()].map(({ product, sku, qty: count }) =>
-    `${escapeHtml(product.name)} · ${escapeHtml(sku?.spec || "规格需重选")} × ${count}`).join("<br>");
+function componentDetails(components, sets) {
+  return components.map(({ product, sku, quantity }) =>
+    `${escapeHtml(product.name)} · ${escapeHtml(sku?.spec || "规格需重选")} × ${quantity * sets}`).join("<br>");
 }
 
 function renderBundleDetail(product) {
@@ -179,10 +171,10 @@ function renderBundleDetail(product) {
   const sku = product.skus[0];
   const line = {
     productId: product.id, productName: product.name, skuId: sku.id,
-    qty: selectedQty, specs: selectedBundleSpecs.slice(),
+    qty: selectedQty, specs: { ...selectedBundleSpecs },
   };
-  const issue = selectedBundleSpecs.every(Boolean) ? stockIssue(quoteCartLines([line])) : "";
-  const incomplete = choices.some((_, index) => !selectedBundleSpecs[index]);
+  const incomplete = choices.some(({ product: member }) => !selectedBundleSpecs[member.id]);
+  const issue = incomplete ? "" : stockIssue(quoteCartLines([line]));
   $("#productDetail").innerHTML = `
     <div class="bundle-hero">${bundleArtwork(product)}</div>
     <article class="detail-card bundle-detail">
@@ -193,13 +185,16 @@ function renderBundleDetail(product) {
       ${product.details ? `<p class="bundle-description">${escapeHtml(product.details)}</p>` : ""}
       <h3 class="option-title">套餐组成与规格</h3>
       <div class="bundle-options">
-        ${choices.map(({ product: member, skus, label }, index) => `
+        ${choices.map(({ product: member, skus, quantity }) => `
           <label class="bundle-option">
             <img src="${member.thumb}" alt="" />
-            <span><strong>${escapeHtml(member.name)}</strong><small>${label}</small></span>
-            <select data-bundle-spec="${index}" aria-label="${escapeHtml(member.name)} ${label}">
-              <option value="">请选择</option>
-              ${skus.map((item) => `<option value="${item.id}" ${selectedBundleSpecs[index] === item.id ? "selected" : ""} ${isSellable(member, item) ? "" : "disabled"}>${escapeHtml(item.spec)}${isSellable(member, item) ? "" : "（缺货）"}</option>`).join("")}
+            <span><strong>${escapeHtml(member.name)}</strong><small>每套 ${quantity} 件</small></span>
+            <select data-bundle-spec="${member.id}" aria-label="${escapeHtml(member.name)}规格">
+              <option value="">请选择规格</option>
+              ${skus.map((sku) => {
+                const available = isSellable(member, sku) && sku.stock >= quantity * selectedQty;
+                return `<option value="${sku.id}" ${selectedBundleSpecs[member.id] === sku.id ? "selected" : ""} ${available ? "" : "disabled"}>${escapeHtml(sku.spec)}${available ? "" : "（库存不足）"}</option>`;
+              }).join("")}
             </select>
           </label>`).join("")}
       </div>
@@ -217,10 +212,10 @@ function renderBundleDetail(product) {
     </div>`;
   $("#productDetail").onchange = (event) => {
     if (event.target.dataset.bundleSpec === undefined) return;
-    const index = event.target.dataset.bundleSpec;
-    selectedBundleSpecs[index] = event.target.value;
+    const productId = event.target.dataset.bundleSpec;
+    selectedBundleSpecs[productId] = event.target.value;
     renderBundleDetail(product);
-    $("#productDetail").querySelector(`[data-bundle-spec="${index}"]`)?.focus();
+    $("#productDetail").querySelector(`[data-bundle-spec="${productId}"]`)?.focus();
   };
   document.querySelectorAll("[data-bundle-qty]").forEach((button) => button.addEventListener("click", () => {
     selectedQty = Math.max(1, selectedQty + Number(button.dataset.bundleQty));
