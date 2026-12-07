@@ -35,6 +35,7 @@ const categories = [
   { id: "instock", name: "现货商品" },
   { id: "cat-school-short", name: "夏季校服" },
   { id: "cat-winter-coat", name: "冬季外套" },
+  { id: "cat-school-accessories", name: "校服配件" },
   { id: "cat-original-tshirt", name: "运动服" },
   { id: "cat-sports-jersey", name: "球队服装" },
   { id: "presale", name: "预售专区" },
@@ -86,8 +87,9 @@ const products = [
     name: "圣若瑟校服短袖衬衫",
     categoryId: "cat-school-short",
     unitIds: ["unit-sjs"],
-    thumb: makeThumb("#e6f4ff", "#1769A8", "校服"),
-    gallery: [makeThumb("#e6f4ff", "#1769A8", "主图"), makeThumb("#f0f5ff", "#1769A8", "细节")],
+    thumb: schoolArt + "p003.svg",
+    gallery: [schoolArt + "p003.svg"],
+    checkoutAddonTrigger: true,
     status: "在售",
     description: "圣若瑟夏季短袖校服衬衫，男女同款标准版型。",
     details: [
@@ -105,6 +107,7 @@ const products = [
     id: "spu-pc-pants",
     spuCode: "SPU-PC-PANTS-021",
     name: "培正中学运动长裤",
+    checkoutAddonTrigger: true,
     categoryId: "cat-original-tshirt",
     unitIds: ["unit-pui-ching"],
     thumb: makeThumb("#fff7e6", "#d46b08", "运动"),
@@ -153,20 +156,45 @@ const products = [
     unitIds: ["unit-ho-kong", "unit-pui-ching", "unit-sjs"],
     thumb: makeThumb("#f1f7ec", "#1769A8", "外套"),
     gallery: [makeThumb("#f1f7ec", "#1769A8", "主图")],
+    checkoutAddonTrigger: true,
     status: "预售",
     description: "冬季保暖外套预售商品，预计到货后按付款顺序发货。",
-    notice: "预计 2026-08-15 起分批到货，支付成功后进入待备货 / 备货中流程。",
-    eta: "2026-08-15",
+    notice: "预计 2027-01-08 起分批到货，支付成功后进入待备货 / 备货中流程。",
+    eta: "2027-01-08",
     details: [
       ["面料", "冬季保暖复合面料"],
       ["版型", "男女同款标准版型"],
       ["适用场景", "冬季校园通勤"],
-      ["预售说明", "预计 2026-08-15 起分批到货"],
+      ["预售说明", "预计 2027-01-08 起分批到货"],
     ],
     skus: [
       { id: "sku-coat-navy", code: "SKU-COAT-NV-2026", spec: "藏青 / 男女款 / 冬季 / S", originalPrice: 458, price: 388, stock: 260, saleable: true },
       { id: "sku-coat-navy-m", code: "SKU-COAT-NV-2026-M", spec: "藏青 / 男女款 / 冬季 / M", originalPrice: 458, price: 388, stock: 260, saleable: true },
     ],
+  },
+  {
+    id: "spu-sjs-shorts", spuCode: "SPU-SJS-SHORTS-002", name: "圣若瑟夏季校服短裤",
+    categoryId: "cat-school-short", unitIds: ["unit-sjs"], thumb: schoolArt + "p005.svg", gallery: [],
+    status: "在售", checkoutAddonTrigger: true, description: "藏青色夏季校服短裤。",
+    skus: [
+      { id: "sku-sjs-shorts-140", code: "SKU-SJS-SHORTS-140", spec: "藏青 / 140", originalPrice: 138, price: 138, stock: 36, saleable: true },
+      { id: "sku-sjs-shorts-150", code: "SKU-SJS-SHORTS-150", spec: "藏青 / 150", originalPrice: 138, price: 138, stock: 28, saleable: true },
+    ],
+  },
+  {
+    id: "spu-uniform-socks", spuCode: "SPU-ACC-SOCKS-001", name: "白色校服棉袜",
+    categoryId: "cat-school-accessories", unitIds: ["unit-sjs", "unit-pui-ching"],
+    thumb: schoolArt + "a002-socks.svg", gallery: [], status: "在售", description: "日常校服搭配，提供两个尺码。",
+    skus: [
+      { id: "sku-socks-sm", code: "SKU-ACC-SOCKS-SM", spec: "白色 / 19–22 cm", originalPrice: 25, price: 25, stock: 80, saleable: true },
+      { id: "sku-socks-lg", code: "SKU-ACC-SOCKS-LG", spec: "白色 / 23–26 cm", originalPrice: 25, price: 25, stock: 60, saleable: true },
+    ],
+  },
+  {
+    id: "spu-uniform-belt", spuCode: "SPU-ACC-BELT-002", name: "黑色校服皮带",
+    categoryId: "cat-school-accessories", unitIds: ["unit-sjs", "unit-ho-kong"],
+    thumb: schoolArt + "a001-belt.svg", gallery: [], status: "在售", description: "校服用黑色均码皮带。",
+    skus: [{ id: "sku-belt-free", code: "SKU-ACC-BELT-FREE", spec: "黑色 / 均码", originalPrice: 59, price: 59, stock: 48, saleable: true }],
   },
 ];
 
@@ -270,6 +298,13 @@ let directoryMode = "school";
 let categoryGroup = "all";
 let productListSourceView = "homeView";
 let unitProductSort = "综合";
+let listKind = "all";
+let detailSourceView = "productListView";
+let selectedBundleSpecs = [];
+let editingBundleLine = null;
+let checkoutLines = [];
+let checkoutSaleType = "";
+const checkoutAddonSelections = new Map();
 let unitProductPriceAsc = true;
 
 const viewIds = [
@@ -312,7 +347,7 @@ function getUnit(id) {
 }
 
 function getProduct(id) {
-  return products.find((product) => product.id === id) || products[0];
+  return products.find((product) => product.id === id) || bundleProducts().find((bundle) => bundle.id === id);
 }
 
 function getSku(product, skuId) {
@@ -330,7 +365,7 @@ function skuQuote(sku, campaign) {
 }
 
 function listingQuote(product, campaigns, now) {
-  const campaign = StoreDiscounts.campaignFor(product, campaigns, now);
+  const campaign = product.bundle ? null : StoreDiscounts.campaignFor(product, campaigns, now);
   const available = product.skus.filter((sku) => sku.saleable && sku.stock > 0);
   const skus = campaign && available.length ? available : product.skus;
   const quotes = skus.map((sku) => skuQuote(sku, campaign));
@@ -424,6 +459,9 @@ function renderHome() {
   `).join("");
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
+  const bundles = bundleProducts();
+  $("#homeBundleSection").hidden = !bundles.length;
+  $("#homeBundles").innerHTML = bundles.map(homeBundleCard).join("");
   $("#featuredProducts").innerHTML = products.map((product) => renderProductCard(product, listingQuote(product, campaigns, now))).join("");
   $("#homeBanner [data-go]")?.addEventListener("click", (event) => navigate(event.currentTarget.dataset.go));
   bindProductClicks();
@@ -458,7 +496,8 @@ function renderSchools() {
   document.querySelectorAll("[data-school-products]").forEach(button => button.addEventListener("click", () => openUnitProductList(button.dataset.schoolProducts)));
 }
 
-function openProductList({ unitId = "", categoryId = "all", keyword = "" } = {}) {
+function openProductList({ unitId = "", categoryId = "all", keyword = "", kind = "all" } = {}) {
+  listKind = kind;
   selectedProductListUnitId = unitId;
   selectedCategory = categoryId;
   if (["homeView", "schoolView", "categoryView"].includes(activeView)) productListSourceView = activeView;
@@ -481,8 +520,12 @@ function syncBrowseRoute() {
     params.set("sort", unitProductSort);
     params.set("order", unitProductPriceAsc ? "asc" : "desc");
     params.set("source", productListSourceView);
+    params.set("kind", listKind);
   }
-  if (activeView === "detailView") params.set("product", selectedProductId);
+  if (activeView === "detailView") {
+    params.set("product", selectedProductId);
+    params.set("back", detailSourceView);
+  }
   params.set("directory", directoryMode);
   const hash = `#${params}`;
   if (location.hash !== hash) history.pushState(null, "", hash);
@@ -499,16 +542,19 @@ function restoreBrowseRoute() {
   unitProductSort = ["综合", "价格", "上新"].includes(params.get("sort")) ? params.get("sort") : "综合";
   unitProductPriceAsc = params.get("order") !== "desc";
   productListSourceView = ["homeView", "schoolView", "categoryView"].includes(params.get("source")) ? params.get("source") : "schoolView";
+  listKind = ["bundles", "single"].includes(params.get("kind")) ? params.get("kind") : "all";
   if (view === "detailView") {
-    selectedProductId = getProduct(params.get("product")).id;
-    selectedSkuId = getProduct(selectedProductId).skus[0].id;
+    const source = ["homeView", "productListView", "cartView"].includes(params.get("back")) ? params.get("back") : "productListView";
+    openProductDetail(getProduct(params.get("product")) || products[0], { fromRoute: true, backTo: source });
+    return;
   }
-  navigate(viewIds.includes(view) ? view : "homeView", { fromRoute: true, backTo: view === "detailView" ? "productListView" : "homeView" });
+  navigate(viewIds.includes(view) ? view : "homeView", { fromRoute: true, backTo: "homeView" });
 }
 
-function getUnitProductRows(prices) {
+function getUnitProductRows(catalog, prices) {
   const keyword = $("#unitProductSearch").value.trim().toLowerCase();
-  const rows = products.filter((product) => {
+  const rows = catalog.filter((product) => {
+    if ((listKind === "bundles" && !product.bundle) || (listKind === "single" && product.bundle)) return false;
     if (selectedProductListUnitId && !product.unitIds.includes(selectedProductListUnitId)) return false;
     if (!matchesProductCategory(product)) return false;
     const searchText = `${product.name} ${product.spuCode} ${product.description} ${getProductUnits(product)} ${product.skus.map((sku) => `${sku.spec} ${sku.code}`).join(" ")}`.toLowerCase();
@@ -525,13 +571,17 @@ function renderUnitProductList() {
   const unit = units.find(item => item.id === selectedProductListUnitId);
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
-  const prices = new Map(products.map((product) => [product.id, listingQuote(product, campaigns, now)]));
-  const rows = getUnitProductRows(prices);
+  const catalog = [...bundleProducts(), ...products];
+  const prices = new Map(catalog.map((product) => [product.id, listingQuote(product, campaigns, now)]));
+  const rows = getUnitProductRows(catalog, prices);
+  document.querySelectorAll("[data-list-kind]").forEach((button) => {
+    button.setAttribute("aria-pressed", button.dataset.listKind === listKind);
+  });
   const title = unit?.name || (selectedProductListUnitId ? "归属单位不存在" : categories.find(category => category.id === selectedCategory)?.name || "全部商品");
   $("#productListTitle").textContent = title;
   $("#productListView").dataset.unitId = selectedProductListUnitId;
-  $("#productListSummary").textContent = `${title} · ${rows.length} 件商品`;
-  $("#clearProductFilters").hidden = !selectedProductListUnitId && selectedCategory === "all" && !$("#unitProductSearch").value;
+  $("#productListSummary").textContent = `${title} · ${rows.length} 项商品`;
+  $("#clearProductFilters").hidden = !selectedProductListUnitId && selectedCategory === "all" && listKind === "all" && !$("#unitProductSearch").value;
   document.querySelectorAll("[data-unit-product-sort]").forEach((button) => {
     button.classList.toggle("active", button.dataset.unitProductSort === unitProductSort);
     if (button.dataset.unitProductSort === "价格") {
@@ -541,16 +591,18 @@ function renderUnitProductList() {
   $("#unitProductGrid").innerHTML = rows.length ? rows.map((product) => `
     <article class="unit-product-card">
       <button class="unit-product-main" type="button" data-product="${product.id}">
-        <span class="unit-product-image"><img src="${product.thumb}" alt="" /></span>
+        <span class="unit-product-image">${product.bundle ? bundleArtwork(product) : `<img src="${product.thumb}" alt="" />`}</span>
         <span class="unit-product-name">${escapeHtml(product.name)}</span>
-        <small>${escapeHtml(product.description)}</small>
+        <small>${escapeHtml(product.bundle ? `${demoStoreName} · ${product.description}` : product.description)}</small>
       </button>
-      <span class="unit-product-offer" data-status="${product.status}">${product.status === "预售" ? "预售商品" : product.status === "售罄" ? "暂时售罄" : "现货"}</span>
+      <span class="unit-product-offer" data-status="${product.status}">${product.bundle ? "套餐 · " : ""}${product.status === "预售" ? "预售商品" : product.status === "售罄" ? "暂时售罄" : "现货"}</span>
       <span class="unit-product-footer">
-        ${renderListingPrice(prices.get(product.id), `<del>${money(Math.min(...product.skus.map(sku => sku.originalPrice)))}</del>`)}
-        <button type="button" ${product.status === "售罄" ? "disabled" : ""} data-unit-list-add-cart="${product.id}" aria-label="将${escapeHtml(product.name)}加入购物车">
+        ${product.bundle
+          ? `<span class="list-prices"><b>${money(product.skus[0].price)}<small> / 套</small></b></span>`
+          : renderListingPrice(prices.get(product.id), `<del>${money(Math.min(...product.skus.map(sku => sku.originalPrice)))}</del>`)}
+        ${product.bundle ? `<button class="bundle-list-action" type="button" data-product="${product.id}">选规格</button>` : `<button type="button" ${product.status === "售罄" ? "disabled" : ""} data-unit-list-add-cart="${product.id}" aria-label="将${escapeHtml(product.name)}加入购物车">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l1.8 10.1a2 2 0 0 0 2 1.7h7.9a2 2 0 0 0 1.9-1.4L21 7H6.1M9 20h.01M17 20h.01"/></svg>
-        </button>
+        </button>`}
       </span>
     </article>
   `).join("") : `
@@ -569,10 +621,9 @@ function renderUnitProductList() {
         showToast("当前商品暂不可购买");
         return;
       }
-      selectedProductId = product.id;
+      openProductDetail(product);
       selectedSkuId = sku.id;
-      selectedQty = 1;
-      navigate("detailView");
+      renderDetail();
       showToast("请选择规格后加入购物车");
     });
   });
@@ -599,7 +650,7 @@ function matchesProductCategory(product, categoryId = selectedCategory) {
 function renderCategory() {
   const groups = [{ id: "all", name: "全部分类" }, { id: "uniform", name: "校服" }, { id: "sports", name: "运动服装" }];
   const leaves = categories.filter(category => category.id.startsWith("cat-"));
-  const rows = leaves.filter(category => categoryGroup === "all" || (categoryGroup === "uniform" ? ["cat-school-short", "cat-winter-coat"].includes(category.id) : ["cat-original-tshirt", "cat-sports-jersey"].includes(category.id)));
+  const rows = leaves.filter(category => categoryGroup === "all" || (categoryGroup === "uniform" ? ["cat-school-short", "cat-winter-coat", "cat-school-accessories"].includes(category.id) : ["cat-original-tshirt", "cat-sports-jersey"].includes(category.id)));
   $("#categoryTabs").innerHTML = groups.map(group => `<button type="button" data-category-group="${group.id}" class="${categoryGroup === group.id ? "active" : ""}" aria-pressed="${categoryGroup === group.id}">${group.name}</button>`).join("");
   $("#categoryResultTitle").textContent = groups.find(group => group.id === categoryGroup).name;
   $("#categoryGrid").innerHTML = rows.map(category => `<button type="button" class="category-entry" data-category="${category.id}"><span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m16 8-12 8 6 10 6-4v19h16V22l6 4 6-10-12-8c-2 7-14 7-16 0Z" fill="currentColor"/></svg></span><strong>${escapeHtml(category.name)}</strong></button>`).join("");
@@ -607,17 +658,34 @@ function renderCategory() {
   document.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => openProductList({ categoryId: button.dataset.category })));
 }
 
+function openProductDetail(product, options = {}, cartLine = null) {
+  detailSourceView = options.backTo || activeView;
+  editingBundleLine = cartLine;
+  selectedProductId = product.id;
+  selectedSkuId = product.skus[0].id;
+  selectedQty = cartLine?.qty || 1;
+  selectedBundleSpecs = cartLine?.specs.slice() || (product.bundle ? bundleChoices(product)
+    .map((choice) => choice.skus.length === 1 && isSellable(choice.product, choice.skus[0]) ? choice.skus[0].id : "") : []);
+  navigate("detailView", { ...options, backTo: detailSourceView });
+}
+
 function bindProductClicks() {
   $(`#${activeView}`).querySelectorAll("[data-product]").forEach((button) => button.addEventListener("click", () => {
-    selectedProductId = button.dataset.product;
-    selectedSkuId = getProduct(selectedProductId).skus[0].id;
-    selectedQty = 1;
-    navigate("detailView");
+    const product = getProduct(button.dataset.product);
+    if (product) openProductDetail(product);
   }));
 }
 
 function renderDetail() {
   const product = getProduct(selectedProductId);
+  if (!product) {
+    $("#productDetail").innerHTML = '<div class="empty-state">这个套餐已下架</div>';
+    return;
+  }
+  if (product.bundle) {
+    renderBundleDetail(product);
+    return;
+  }
   const sku = getSku(product, selectedSkuId);
   const campaign = StoreDiscounts.campaignFor(product, StoreDiscounts.read(), Date.now());
   const quote = skuQuote(sku, campaign);
@@ -659,6 +727,7 @@ function renderDetail() {
       <div class="summary-line"><span>库存状态</span><strong>${sku.stock > 0 ? `现货 ${sku.stock} 件` : "暂时缺货"}</strong></div>
       ${product.status === "预售" ? `<div class="summary-line"><span>预计到货</span><strong>${escapeHtml(product.eta)}</strong></div>` : ""}
     </article>
+    ${renderRecommendations(product)}
     <article class="detail-card product-info-card">
       <h3>商品详情</h3>
       <div class="product-detail-grid">
@@ -691,25 +760,39 @@ function renderDetail() {
   }));
   $("[data-detail-service]").addEventListener("click", () => showToast("客服已收到您的咨询意向"));
   $("[data-detail-cart]").addEventListener("click", () => navigate("cartView"));
-  $("[data-add-cart]").addEventListener("click", () => addToCart(product.id, sku.id, selectedQty));
+  $("[data-add-cart]").addEventListener("click", () => saveCartLine({ productId: product.id, skuId: sku.id, qty: selectedQty }));
   $("[data-buy-now]").addEventListener("click", () => {
-    addToCart(product.id, sku.id, selectedQty, false);
-    navigate("checkoutView");
+    const line = { productId: product.id, skuId: sku.id, qty: selectedQty };
+    const issue = stockIssue(quoteCartLines([line]));
+    if (issue) showToast(issue);
+    else startCheckout([line]);
+  });
+  $("#productDetail").querySelectorAll("[data-recommend]").forEach((button) => {
+    button.addEventListener("click", () => openMerchSkuDialog(getProduct(button.dataset.recommend)));
   });
 }
 
-function addToCart(productId, skuId, qty, notify = true) {
-  const product = getProduct(productId);
-  const sku = getSku(product, skuId);
-  if (!sku.saleable || product.status === "售罄") {
-    showToast("当前规格不可售，可提交定制咨询");
-    return;
+function cartWithLine(line, replaced = null, retainCheckout = false) {
+  const next = cart.filter((item) => item !== replaced);
+  const specs = JSON.stringify(line.specs?.slice().sort());
+  const match = next.findIndex((item) => item.productId === line.productId && item.skuId === line.skuId &&
+    JSON.stringify(item.specs?.slice().sort()) === specs && !(retainCheckout && checkoutLines.includes(item)));
+  if (match < 0) return [...next, { selected: true, ...line }];
+  next[match] = { ...next[match], qty: next[match].qty + line.qty, selected: true };
+  return next;
+}
+
+function saveCartLine(line, replaced = null, notify = true, retainCheckout = false) {
+  const next = cartWithLine(line, replaced, retainCheckout);
+  const issue = stockIssue(quoteCartLines(next));
+  if (issue) {
+    if (notify) showToast(issue);
+    return issue;
   }
-  const existing = cart.find((item) => item.productId === productId && item.skuId === skuId);
-  if (existing) existing.qty += qty;
-  else cart.push({ productId, skuId, qty, selected: true });
+  cart = next;
   renderCartBadge();
-  if (notify) showToast("已加入购物车");
+  if (notify) showToast(replaced ? "已更新套餐" : "已加入购物车");
+  return "";
 }
 
 function renderCartBadge() {
@@ -723,18 +806,20 @@ function renderCartBadge() {
   }
 }
 
-function cartRows() {
+function quoteCartLines(lines) {
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
-  return cart.map((item) => {
+  return lines.flatMap((item) => {
     const product = getProduct(item.productId);
+    if (!product) return [];
     const sku = getSku(product, item.skuId);
-    const quote = skuQuote(sku, StoreDiscounts.campaignFor(product, campaigns, now));
-    return { ...item, product, sku, ...quote };
+    const quote = skuQuote(sku, product.bundle ? null : StoreDiscounts.campaignFor(product, campaigns, now));
+    const components = product.bundle ? bundleComponents(product, item.specs || []) : null;
+    return [{ ...item, source: item, product, sku, components, ...quote }];
   });
 }
 
-function checkoutQuote(rows) {
+function checkoutQuote(rows, addons) {
   let subtotal = 0;
   let discount = 0;
   let shippingBasis = 0;
@@ -743,60 +828,147 @@ function checkoutQuote(rows) {
     discount += (item.original - item.payable) * item.qty;
     shippingBasis += (item.campaign?.useDiscountedFreeShipping ? item.payable : item.original) * item.qty;
   }
+  let addonTotal = 0;
+  for (const item of addons.filter((entry) => entry.offer)) {
+    addonTotal += item.total;
+    const normalShippingPrice = item.regularQuote.campaign?.useDiscountedFreeShipping ? item.regular : item.regularQuote.original;
+    shippingBasis += item.offer.price * item.discounted + normalShippingPrice * (item.qty - item.discounted);
+  }
+  subtotal += addonTotal;
   const shipping = selectedDelivery === "澳门本地配送" && shippingBasis < 20000 ? 1500 : 0;
   const key = JSON.stringify([selectedDelivery, shipping, shippingBasis, rows.map((item) =>
-    [item.skuId, item.qty, item.original, item.payable, item.campaign?.id]
-  )]);
-  return { subtotal, discount, shippingBasis, shipping, key };
+    [item.skuId, item.specs, item.qty, item.original, item.payable, item.campaign?.id]
+  ), addons.map((item) => [item.skuId, item.qty, item.discounted, item.regular, item.offer?.groupId, item.total])]);
+  return { subtotal, discount, shippingBasis, shipping, addonTotal, key };
 }
 
 function renderCart() {
-  const rows = cartRows();
-  $("#cartList").innerHTML = rows.length ? rows.map((item, index) => `
-    <article class="cart-row">
-      <img src="${item.product.thumb}" alt="" />
-      <div>
-        <strong>${escapeHtml(item.product.name)}</strong>
-        <small>${escapeHtml(item.sku.spec)}</small>
-        <span class="price-row"><b class="price">${money(item.payable / 100)}</b><button class="small-action" type="button" data-remove-cart="${index}">删除</button></span>
-        ${item.campaign ? `<small class="discount-price-label">限时折扣 · 本项省 ${money((item.original - item.payable) * item.qty / 100)}</small>` : ""}
-        <div class="quantity-row">
-          <small>${escapeHtml(getProductUnits(item.product))}</small>
-          <div class="stepper">
-            <button type="button" data-cart-qty="${index}|-1">−</button><span>${item.qty}</span><button type="button" data-cart-qty="${index}|1">+</button>
-          </div>
+  const rows = quoteCartLines(cart);
+  $("#cartList").innerHTML = cart.length ? cart.map((source, index) => {
+    const item = rows.find((row) => row.source === source);
+    const label = item?.product.name || source.productName || "套餐";
+    return `
+      <article class="cart-row merch-cart-row">
+        <input type="checkbox" data-select-cart="${index}" aria-label="选择${escapeHtml(label)}" ${source.selected !== false && item ? "checked" : ""} ${item ? "" : "disabled"} />
+        ${item ? `<img src="${escapeHtml(item.product.thumb)}" alt="" />` : ""}
+        <div>
+          <strong>${escapeHtml(label)}</strong>
+          ${item ? `
+            ${item.components ? `<small>套餐 · ${item.qty} 套</small><small>${componentDetails(item.components)}</small>` : `<small>${escapeHtml(item.sku.spec)}</small>`}
+            ${item.campaign ? `<small class="discount-price-label">限时折扣 · 本项省 ${money((item.original - item.payable) * item.qty / 100)}</small>` : ""}
+            <span class="price-row"><b class="price">${money(item.payable * item.qty / 100)}</b></span>
+            <div class="quantity-row">
+              <div class="cart-line-actions">
+                ${item.components ? `<button class="small-action" type="button" data-edit-kit="${index}">改规格</button>` : ""}
+                <button class="small-action" type="button" data-remove-cart="${index}">删除</button>
+              </div>
+              <div class="stepper">
+                <button type="button" aria-label="减少数量" data-cart-qty="${index}|-1">−</button><span>${item.qty}</span><button type="button" aria-label="增加数量" data-cart-qty="${index}|1">+</button>
+              </div>
+            </div>` : `<small>已下架</small><button class="small-action" type="button" data-remove-cart="${index}">删除</button>`}
         </div>
-      </div>
-    </article>
-  `).join("") : `<div class="empty-state">购物车是空的，先去选择学校或商品。</div>`;
-  $("#cartTotal").textContent = money(rows.reduce((sum, item) => sum + item.payable * item.qty, 0) / 100);
+      </article>`;
+  }).join("") : '<div class="empty-state">购物车是空的，先去选择学校或商品。</div>';
+  $("#cartTotal").textContent = money(rows.filter((row) => row.selected !== false)
+    .reduce((sum, item) => sum + item.payable * item.qty, 0) / 100);
+  $("#checkoutBtn").disabled = !rows.some((row) => row.selected !== false);
+  document.querySelectorAll("[data-select-cart]").forEach((input) => input.addEventListener("change", () => {
+    cart[Number(input.dataset.selectCart)].selected = input.checked;
+    renderCart();
+    $(`[data-select-cart="${input.dataset.selectCart}"]`)?.focus();
+  }));
   document.querySelectorAll("[data-remove-cart]").forEach((button) => button.addEventListener("click", () => {
     cart.splice(Number(button.dataset.removeCart), 1);
+    renderCartBadge();
     renderCart();
+  }));
+  document.querySelectorAll("[data-edit-kit]").forEach((button) => button.addEventListener("click", () => {
+    const line = cart[Number(button.dataset.editKit)];
+    openProductDetail(getProduct(line.productId), { backTo: "cartView" }, line);
   }));
   document.querySelectorAll("[data-cart-qty]").forEach((button) => button.addEventListener("click", () => {
     const [index, delta] = button.dataset.cartQty.split("|").map(Number);
-    cart[index].qty = Math.max(1, cart[index].qty + delta);
-    renderCart();
+    const next = cart.map((item, position) => position === index ? { ...item, qty: Math.max(1, item.qty + delta) } : item);
+    const issue = delta > 0 && stockIssue(quoteCartLines(next));
+    if (issue) showToast(issue);
+    else {
+      cart = next;
+      renderCartBadge();
+      renderCart();
+    }
   }));
 }
 
+function saleType(product) {
+  return product.status === "预售" ? "预售" : "现售";
+}
+
+function startCheckout(lines) {
+  if (!lines.length) return;
+  checkoutLines = lines;
+  checkoutSaleType = saleType(getProduct(lines[0].productId));
+  checkoutAddonSelections.clear();
+  $("#buyerRemark").value = "";
+  navigate("checkoutView", { backTo: activeView });
+}
+
+function checkoutState() {
+  const allRows = quoteCartLines(checkoutLines);
+  const rows = allRows.filter((row) => saleType(row.product) === checkoutSaleType);
+  const offers = checkoutAddonOffers(rows);
+  const selections = checkoutAddonSelections.get(checkoutSaleType) || [];
+  const addons = pricedAddons(selections, offers);
+  const issue = allRows.length !== checkoutLines.length
+    ? "选购的套餐已下架，请返回购物车重新选择"
+    : stockIssue([...rows, ...addons]);
+  return { allRows, rows, offers, selections, addons, issue };
+}
+
 function renderCheckout() {
-  if (!cart.length) {
+  const state = checkoutState();
+  const { allRows, rows, addons, issue } = state;
+  if (!checkoutLines.length && !addons.length && ![...checkoutAddonSelections.values()].some((items) => items.length)) {
     navigate("cartView");
     showToast("请先选择商品");
     return;
   }
-  const rows = cartRows();
-  $("#checkoutItems").innerHTML = rows.map((item) => `
-    <div class="summary-item">
-      <span>${escapeHtml(item.product.name)}<br><small>${escapeHtml(item.sku.spec)} × ${item.qty}</small></span>
-      <strong>${money(item.payable * item.qty / 100)}</strong>
+  const types = [...new Set([...allRows.map((row) => saleType(row.product)), checkoutSaleType,
+    ...[...checkoutAddonSelections].filter(([, items]) => items.length).map(([type]) => type)])];
+  $("#checkoutGroups").innerHTML = types.length > 1 ? types.map((type) => `
+    <button type="button" data-checkout-type="${type}" aria-pressed="${type === checkoutSaleType}">${type}订单</button>
+  `).join("") + '<span>分别提交和支付</span>' : "";
+  document.querySelectorAll("[data-checkout-type]").forEach((button) => button.addEventListener("click", () => {
+    checkoutSaleType = button.dataset.checkoutType;
+    renderCheckout();
+  }));
+  $("#checkoutItems").innerHTML = rows.length ? rows.map((item) => `
+    <div class="summary-item merch-summary-item">
+      <span>${escapeHtml(item.product.name)}
+        <br><small>${item.components ? `套餐 × ${item.qty} 套<br>${componentDetails(item.components, item.qty)}` : `${escapeHtml(item.sku.spec)} × ${item.qty}`}</small>
+      </span>
+      <span class="merch-summary-end">
+        <strong>${money(item.payable * item.qty / 100)}</strong>
+        ${checkoutLines.length > 1 || addons.length ? `<button type="button" class="small-action" data-exclude-checkout="${checkoutLines.indexOf(item.source)}" aria-label="从本单移除${escapeHtml(item.product.name)}">移除</button>` : ""}
+      </span>
     </div>
-  `).join("");
-  const quote = checkoutQuote(rows);
+  `).join("") : '<p class="merch-note">本单暂无已选商品</p>';
+  document.querySelectorAll("[data-exclude-checkout]").forEach((button) => button.addEventListener("click", () => {
+    checkoutLines = checkoutLines.filter((_, index) => index !== Number(button.dataset.excludeCheckout));
+    const remaining = quoteCartLines(checkoutLines);
+    if (!addons.length && remaining.length && !remaining.some((item) => saleType(item.product) === checkoutSaleType)) {
+      checkoutSaleType = saleType(remaining[0].product);
+    }
+    renderCheckout();
+  }));
+  renderCheckoutAddons(state);
+  $("#checkoutStockIssue").hidden = !issue;
+  $("#checkoutStockIssue").textContent = issue;
+  $("#submitOrderBtn").disabled = !rows.length || Boolean(issue) || addons.some((item) => !item.offer);
+  const quote = checkoutQuote(rows, addons);
   displayedCheckoutQuote = quote.key;
-  $("#checkoutSubtotal").textContent = money((quote.subtotal + quote.discount) / 100);
+  $("#checkoutSubtotal").textContent = money((quote.subtotal + quote.discount - quote.addonTotal) / 100);
+  $("#checkoutAddonTotalRow").classList.toggle("hidden", !quote.addonTotal);
+  $("#checkoutAddonTotal").textContent = money(quote.addonTotal / 100);
   $("#checkoutDiscountRow").classList.toggle("hidden", !quote.discount);
   $("#checkoutDiscount").textContent = `−${money(quote.discount / 100)}`;
   $("#shippingBasisRow").classList.toggle("hidden", !quote.discount || selectedDelivery !== "澳门本地配送");
@@ -867,31 +1039,49 @@ function submitOrder() {
     return;
   }
   const contactAddress = checkoutAddress || addresses.find((address) => address.isDefault) || addresses[0];
-  const rows = cartRows();
-  if (!rows.length) return;
-  const quote = checkoutQuote(rows);
+  const { rows, addons, issue } = checkoutState();
+  if (!rows.length || issue || addons.some((item) => !item.offer)) {
+    renderCheckout();
+    showToast(issue || "请核对结算商品及加购资格");
+    return;
+  }
+  const quote = checkoutQuote(rows, addons);
   if (quote.key !== displayedCheckoutQuote) {
     renderCheckout();
     showToast("活动或价格已变化，请核对金额后再次提交");
     return;
   }
-  const hasPresale = rows.some((item) => item.product.status === "预售");
+  const hasPresale = checkoutSaleType === "预售";
   const id = `ORD${Date.now().toString().slice(-10)}`;
   const order = {
     id,
-    createdAt: "2026-07-07 15:30",
+    createdAt: new Date().toLocaleString("zh-Hans", { timeZone: "Asia/Macau", hour12: false }),
     customer: contactAddress?.name || "H5 客户",
     phone: contactAddress?.phone || "",
     unitId: rows[0].product.unitIds[0],
     items: rows.map((item) => ({
-      productId: item.product.id, name: item.product.name, sku: item.sku.spec, qty: item.qty,
+      productId: item.product.id, name: item.product.name, sku: item.components ? "套餐" : item.sku.spec, qty: item.qty,
       price: item.payable / 100,
+      ...(item.components && { components: item.components.map(({ product, sku }) => ({
+        productId: product.id, name: product.name, sku: sku.spec, code: sku.code,
+      })) }),
       ...(item.campaign && { discount: {
         id: item.campaign.id, name: item.campaign.name, originalPrice: item.original / 100,
         amount: (item.original - item.payable) * item.qty / 100,
         useDiscountedFreeShipping: item.campaign.useDiscountedFreeShipping,
       } }),
-    })),
+    })).concat(addons.map((item) => ({
+      productId: item.product.id, name: item.product.name, sku: item.sku.spec, qty: item.qty,
+      lineAmount: item.total / 100,
+      addon: {
+        groupId: item.offer.groupId, skuCode: item.sku.code,
+        discountedQuantity: item.discounted, discountedPrice: item.offer.price / 100,
+        regularQuantity: item.qty - item.discounted, regularPrice: item.regular / 100,
+        triggerIds: [...new Set(rows.filter((row) => !row.product.bundle && row.product.checkoutAddonTrigger).map((row) => row.product.id))],
+        priceDetails: addonPriceDetails(item),
+      },
+    }))),
+    addonDeliveryNote: hasPresale && addons.length ? presaleAddonNote : "",
     discountAmount: quote.discount / 100,
     shippingAmount: quote.shipping / 100,
     amount: (quote.subtotal + quote.shipping) / 100,
@@ -904,14 +1094,19 @@ function submitOrder() {
     afterSaleStatus: "无",
     salesType: hasPresale ? "预售" : "现售",
     nextAction: "选择支付方式并完成支付",
-    eta: hasPresale ? "2026-08-15" : "",
+    eta: hasPresale ? rows.map((item) => item.product.eta).filter(Boolean).sort().at(-1) || "" : "",
   };
   orders.unshift(order);
   pendingOrderId = id;
   selectedOrderId = id;
-  cart = [];
+  const submitted = new Set(rows.map((item) => item.source));
+  cart = cart.filter((item) => !submitted.has(item));
+  checkoutLines = checkoutLines.filter((item) => !submitted.has(item));
+  checkoutAddonSelections.delete(checkoutSaleType);
+  const nextOrderLine = quoteCartLines(checkoutLines)[0];
+  if (nextOrderLine) checkoutSaleType = saleType(nextOrderLine.product);
   renderCartBadge();
-  navigate("payView");
+  navigate("payView", { backTo: "cartView" });
 }
 
 function renderPayment() {
@@ -986,10 +1181,13 @@ function renderOrderDetail() {
       ${order.eta ? `<div class="summary-line"><span>预计到货</span><strong>${escapeHtml(order.eta)}</strong></div>` : ""}
       ${order.pickupStore ? `<div class="summary-line"><span>自提门店</span><strong>${escapeHtml(order.pickupStore)}</strong></div>` : ""}
       <h3>商品明细</h3>
+      ${order.addonDeliveryNote ? `<p class="merch-note">${escapeHtml(order.addonDeliveryNote)}</p>` : ""}
       ${order.items.map((item) => `<div class="summary-item">
         <span>${escapeHtml(item.name)}<br><small>${escapeHtml(item.sku)} × ${item.qty}</small>
+          ${item.components ? `<br><small>${item.components.map((part) => `${escapeHtml(part.name)} · ${escapeHtml(part.sku)}`).join("<br>")}</small>` : ""}
+          ${item.addon ? `<br><small>${escapeHtml(item.addon.priceDetails)}</small>` : ""}
           ${item.discount ? `<br><small>${escapeHtml(item.discount.name)} · 原价 ${money(item.discount.originalPrice)}</small>` : ""}
-        </span><strong>${money(StoreDiscounts.toCents(item.price) * item.qty / 100)}</strong>
+        </span><strong>${money(item.lineAmount ?? StoreDiscounts.toCents(item.price) * item.qty / 100)}</strong>
       </div>`).join("")}
       ${order.discountAmount ? `<div class="summary-line"><span>限时折扣优惠</span><strong>−${money(order.discountAmount)}</strong></div>` : ""}
       ${order.shippingAmount !== undefined ? `<div class="summary-line"><span>配送费</span><strong>${money(order.shippingAmount)}</strong></div>` : ""}
@@ -1002,6 +1200,7 @@ function renderOrderDetail() {
       </ul>
       <div class="detail-actions">
         ${order.paymentStatus === "待支付" ? `<button class="primary-action" type="button" data-continue-pay>继续支付</button>` : `<button class="primary-action" type="button" data-contact>联系客服</button>`}
+        ${order.id === pendingOrderId && checkoutLines.length ? '<button class="primary-action" type="button" data-next-checkout>结算下一单</button>' : ""}
         <button class="primary-action" type="button" data-open-aftersale>申请售后</button>
       </div>
     </article>
@@ -1010,6 +1209,7 @@ function renderOrderDetail() {
     pendingOrderId = order.id;
     navigate("payView");
   });
+  $("[data-next-checkout]")?.addEventListener("click", () => navigate("checkoutView", { backTo: "cartView" }));
   $("[data-contact]")?.addEventListener("click", () => showToast("已记录客服点击，可形成行为线索"));
   $("[data-open-aftersale]").addEventListener("click", () => navigate("afterSaleView"));
 }
@@ -1297,7 +1497,7 @@ function bindEvents() {
     }
     navigate(button.dataset.tab);
   }));
-  $("#backBtn").addEventListener("click", () => navigate(previousView || "homeView"));
+  $("#backBtn").addEventListener("click", () => navigate(activeView === "detailView" ? detailSourceView : previousView || "homeView"));
   $("#loginShortcut").addEventListener("click", () => $("#loginDialog").showModal());
   $("#quickWechatLogin").addEventListener("click", () => {
     loggedIn = true;
@@ -1334,6 +1534,12 @@ function bindEvents() {
   const openDirectory = mode => { directoryMode = mode; selectedUnitType = "全部"; $("#unitSearch").value = ""; navigate("schoolView"); };
   document.querySelectorAll("[data-directory]").forEach(button => button.addEventListener("click", () => openDirectory(button.dataset.directory)));
   document.querySelectorAll("[data-directory-entry]").forEach(button => button.addEventListener("click", () => openDirectory(button.dataset.directoryEntry)));
+  $("[data-home-packages]").addEventListener("click", () => openProductList({ kind: "bundles" }));
+  document.querySelectorAll("[data-list-kind]").forEach((button) => button.addEventListener("click", () => {
+    listKind = button.dataset.listKind;
+    renderUnitProductList();
+    syncBrowseRoute();
+  }));
   $("#clearProductFilters").addEventListener("click", () => openProductList());
   $("#unitProductSearch").addEventListener("input", () => { renderUnitProductList(); syncBrowseRoute(); });
   $("#productListBackBtn").addEventListener("click", () => navigate(productListSourceView || "schoolView"));
@@ -1353,8 +1559,7 @@ function bindEvents() {
     button.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
   });
   $("#checkoutBtn").addEventListener("click", () => {
-    selectedCheckoutAddressId = "";
-    navigate("checkoutView");
+    startCheckout(cart.filter((item) => item.selected !== false && getProduct(item.productId)));
   });
   document.querySelectorAll("[data-delivery]").forEach((button) => button.addEventListener("click", () => {
     selectedDelivery = button.dataset.delivery;
@@ -1383,7 +1588,7 @@ function refreshDiscountSurface() {
 }
 
 window.addEventListener("storage", (event) => {
-  if (event.key === StoreDiscounts.storageKey) refreshDiscountSurface();
+  if ([StoreDiscounts.storageKey, merchandisingStorageKey].includes(event.key)) refreshDiscountSurface();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshDiscountSurface();

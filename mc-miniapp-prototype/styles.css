@@ -5333,3 +5333,158 @@ body {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* 校服套餐、搭配推荐与结算加购 */
+.home-bundles { display: grid; gap: 10px; }
+.home-bundle-section .section-head { align-items: center; margin-bottom: 12px; }
+.home-bundle-card {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 110px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+}
+.bundle-art {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #eef4fa;
+}
+.bundle-art img {
+  width: 50%;
+  min-width: 0;
+  object-fit: contain;
+}
+.bundle-art img:only-child { width: 100%; }
+.home-bundle-card .bundle-art { height: 84px; border-radius: 8px; }
+.home-bundle-info { display: grid; gap: 4px; }
+.home-bundle-info strong { font-size: 15px; line-height: 1.4; }
+.home-bundle-info small, .home-bundle-arrow { color: var(--muted); }
+.home-bundle-info > span { font-weight: 700; color: var(--danger); }
+.home-bundle-info > span small { font-weight: 400; }
+.home-bundle-arrow { font-size: 22px; }
+
+.merch-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.merch-tabs:empty { display: none; }
+.merch-tabs button {
+  min-height: 36px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font-weight: 600;
+}
+.merch-tabs button[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-light);
+  color: var(--brand);
+}
+.merch-tabs span { color: var(--muted); font-size: 12px; }
+.unit-product-image > .bundle-art { aspect-ratio: 1; }
+.unit-product-image .bundle-art img { aspect-ratio: auto; }
+.unit-product-footer > .bundle-list-action { width: auto; padding: 0 9px; font-size: 12px; white-space: nowrap; }
+
+.bundle-hero {
+  overflow: hidden;
+  max-height: 330px;
+  aspect-ratio: 1.45;
+  margin-bottom: 12px;
+  border-radius: 14px;
+}
+#detailView .bundle-detail .sale-price { display: flex; align-items: baseline; gap: 8px; }
+.bundle-options { display: grid; margin: 0 0 12px; }
+.bundle-option {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.bundle-option img { grid-row: span 2; }
+.bundle-option img, .merch-product img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #edf3f9;
+}
+.bundle-option strong, .merch-product strong { display: block; font-size: 13px; line-height: 1.4; }
+.bundle-option small, .merch-product small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.bundle-option select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.bundle-description { color: var(--muted); font-size: 13px; line-height: 1.6; }
+#detailView .bundle-actions { grid-template-columns: 1fr 1fr; }
+#detailView .bundle-actions [data-bundle-save] { grid-column: 1 / -1; }
+#detailView .bundle-actions .primary-action:disabled, #submitOrderBtn:disabled, #checkoutBtn:disabled, #merchSkuConfirm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.merch-recommendations h3 { margin: 0 0 6px; }
+.merch-product-list { display: grid; }
+.merch-product {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.merch-product + .merch-product { border-top: 1px solid var(--line); }
+.merch-product .small-action { min-height: 34px; white-space: nowrap; }
+.merch-product b, .merch-price-preview { color: var(--danger); font-size: 13px; }
+.merch-product del { color: var(--muted); font-size: 11px; }
+.merch-product .list-prices { margin-top: 4px; }
+.merch-cart-row { grid-template-columns: 20px 58px minmax(0, 1fr); gap: 8px; }
+.merch-cart-row img { width: 58px; height: 58px; }
+.merch-cart-row > input { width: 17px; height: 17px; margin: 14px 0 0; accent-color: var(--brand); }
+.merch-cart-row .quantity-row { flex-wrap: wrap; gap: 5px; }
+.cart-line-actions { display: flex; gap: 4px; }
+.checkout-addons { margin: 16px 0; border: 1px solid #dbe7f3; border-radius: 10px; padding: 12px; background: #f7faff; }
+.checkout-addons h3 { margin: 0 0 5px; }
+.checkout-addons h3 small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.checkout-addons h4 { margin: 8px 0 0; font-size: 13px; }
+.chosen-addons { border-top: 1px solid #dbe7f3; }
+.merch-summary-item { align-items: flex-start; gap: 8px; }
+.merch-summary-item small { line-height: 1.55; }
+.merch-summary-end { display: grid; justify-items: end; flex-shrink: 0; }
+.addon-edit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.merch-summary-end .small-action { padding: 4px 6px; }
+.merch-note { margin: 8px 0; color: #355c86; font-size: 12px; line-height: 1.5; }
+.merch-error, #merchSkuDialog .merch-error { color: #b72c33; margin: 8px 0; font-size: 12px; line-height: 1.5; }
+#merchSkuDialog .merch-price-preview { color: var(--danger); margin: 10px 0; font-size: 13px; }
+.merch-error[hidden], #homeBundleSection[hidden] { display: none; }
+
+@media (max-width: 360px) {
+  .home-bundle-card { grid-template-columns: 78px minmax(0, 1fr) 10px; gap: 8px; }
+  .merch-summary-item { flex-wrap: wrap; }
+  .bundle-option { grid-template-columns: 34px minmax(0, 1fr); gap: 6px; }
+}

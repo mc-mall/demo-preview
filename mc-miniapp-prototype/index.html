@@ -77,6 +77,14 @@
         <div id="unitStrip" class="unit-strip"></div>
       </section>
 
+      <section id="homeBundleSection" class="section-block home-bundle-section" aria-labelledby="homeBundleTitle">
+        <div class="section-head">
+          <h3 id="homeBundleTitle">校服套餐</h3>
+          <button class="text-btn" type="button" data-home-packages>查看全部 ›</button>
+        </div>
+        <div id="homeBundles" class="home-bundles"></div>
+      </section>
+
       <section class="section-block home-products-section">
         <div class="section-head">
           <div>
@@ -126,6 +134,11 @@
         <input id="unitProductSearch" type="search" placeholder="搜索商品名称或 SKU" aria-label="搜索列表商品" />
       </label>
 
+      <div class="merch-tabs" aria-label="按商品类型筛选">
+        <button type="button" data-list-kind="all" aria-pressed="true">全部</button>
+        <button type="button" data-list-kind="bundles" aria-pressed="false">套餐</button>
+        <button type="button" data-list-kind="single" aria-pressed="false">单品</button>
+      </div>
       <div class="product-list-sort" aria-label="商品排序">
         <button class="active" type="button" data-unit-product-sort="综合">综合</button>
         <button type="button" data-unit-product-sort="价格">价格 <span>↕</span></button>
@@ -184,6 +197,7 @@
     </section>
 
     <section id="checkoutView" class="view" data-title="确认订单" data-kicker="Checkout">
+      <div id="checkoutGroups" class="merch-tabs" aria-label="选择结算的订单"></div>
       <div class="form-card">
         <h3>收货 / 自提信息</h3>
         <div class="segmented" id="deliverySegment">
@@ -208,7 +222,10 @@
       <div class="summary-card">
         <h3>订单明细</h3>
         <div id="checkoutItems"></div>
+        <div id="checkoutAddons"></div>
+        <p id="checkoutStockIssue" class="merch-error" role="status" hidden></p>
         <div class="summary-line"><span>商品金额</span><strong id="checkoutSubtotal">MOP 0</strong></div>
+        <div id="checkoutAddonTotalRow" class="summary-line hidden"><span>加购配件</span><strong id="checkoutAddonTotal"></strong></div>
         <div id="checkoutDiscountRow" class="summary-line hidden"><span>限时折扣</span><strong id="checkoutDiscount" class="discount-price-label"></strong></div>
         <div id="shippingBasisRow" class="summary-line hidden"><span>免运判定金额</span><strong id="shippingBasis"></strong></div>
         <div class="summary-line"><span>配送费</span><strong id="shippingFee">MOP 0</strong></div>
@@ -391,8 +408,22 @@
     </form>
   </dialog>
 
+  <dialog id="merchSkuDialog" class="sheet-dialog" aria-labelledby="merchSkuTitle">
+    <form method="dialog">
+      <button class="close-btn" value="cancel" aria-label="关闭">×</button>
+      <h3 id="merchSkuTitle"></h3>
+      <p id="merchSkuHint"></p>
+      <label><span>规格</span><select id="merchSkuSelect"></select></label>
+      <label><span>数量</span><input id="merchSkuQty" type="number" inputmode="numeric" min="1" step="1" value="1" /></label>
+      <p id="merchSkuPrice" class="merch-price-preview" aria-live="polite"></p>
+      <p id="merchSkuError" class="merch-error" role="status" hidden></p>
+      <button id="merchSkuConfirm" class="primary-action block" type="button"></button>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" role="status"></div>
   <script src="../shared/store-discounts.js"></script>
+  <script src="./merchandising.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
