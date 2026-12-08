@@ -25,8 +25,6 @@ const merchEditorBody = document.querySelector("#merchEditorBody");
 const merchError = document.querySelector("#merchError");
 const merchPicker = document.querySelector("#merchPicker");
 const merchPickerSearch = merchPicker.querySelector("input[type=search]");
-const merchPreview = document.querySelector("#merchPreview");
-const merchPreviewBody = document.querySelector("#merchPreviewBody");
 const merchConfirm = document.querySelector("#merchConfirm");
 let merchDraft;
 let merchSelection;
@@ -237,7 +235,6 @@ function renderMerchandising(type) {
       <td>${escapeHtml(merchUpdated(record))}${hasItemIssues ? '<small class="merch-warning-text">商品需核对</small>' : ""}</td>
       <td><div class="row-actions">
         <button class="text-btn" type="button" data-merch-action="edit">${canEditRecord ? "编辑" : "查看"}</button>
-        <button class="text-btn" type="button" data-merch-action="preview">预览</button>
         ${canPublish ? `<button class="text-btn ${inactive ? "" : "danger-text"}" type="button" data-merch-action="${inactive ? "activate" : "deactivate"}">${action}</button>` : ""}
       </div></td></tr>`;
   }).join("") || `<tr><td colspan="${section.columns.length}" class="merch-empty">${records.length ? "没有符合筛选条件的配置" : "本店暂无配置"}</td></tr>`;
@@ -380,7 +377,6 @@ function openMerchEditor(type, record) {
   const active = record?.status === "active";
   document.querySelector("#merchEditorActions").innerHTML = `
     <button class="ghost-btn" type="button" data-close-merch>${editable ? "取消" : "关闭"}</button>
-    <button class="ghost-btn" type="button" data-merch-editor-action="preview">客户视角预览</button>
     ${editable && !active ? '<button class="ghost-btn" type="submit" value="draft">保存草稿</button>' : ""}
     ${editable && canPublish ? `<button class="primary-btn" type="submit" value="activate">${active ? "保存更新" : section.activate}</button>` : ""}`;
   merchError.textContent = "";
@@ -434,7 +430,7 @@ function renderMerchCover(record) {
   const cover = document.querySelector("#merchCover");
   if (!cover) return;
   const image = merchCover(record);
-  cover.innerHTML = image ? `<img src="${escapeHtml(image)}" alt="套餐主图预览" />` : "<span>主图</span>";
+  cover.innerHTML = image ? `<img src="${escapeHtml(image)}" alt="套餐主图" />` : "<span>主图</span>";
   document.querySelector('[data-merch-editor-action="clear-image"]').hidden = !record.image;
 }
 
@@ -582,114 +578,6 @@ function confirmMerchStatus(record, intent) {
   merchConfirm.showModal();
 }
 
-function merchPreviewBundle(record) {
-  const cover = merchCover(record);
-  const delivery = record.saleType === "预售" ? ` · 预计 ${escapeHtml(record.deliveryDate || "待确认")} 交付` : "";
-  return `<div class="merch-preview-hero">
-    ${cover ? `<img class="merch-preview-image" src="${escapeHtml(cover)}" alt="套餐主图" />` : ""}
-    <div><h4>${escapeHtml(record.name || "未命名套餐")}</h4><p>${escapeHtml(getStoreById(record.storeId)?.name || "")} · ${escapeHtml(record.saleType)}${delivery}</p>
-      <strong>${validMerchPrice(record.price) ? merchPrice(record.price) + " / 套" : "套餐价待填写"}</strong></div>
-  </div>
-  ${record.details ? `<p class="merch-preview-details">${escapeHtml(record.details)}</p>` : ""}
-  <h4>套餐组成</h4>
-  ${record.items.map((item) => {
-    const product = merchProduct(item.productId);
-    const skus = item.specs.map((code) => product?.skus.find((sku) => sku.code === code)).filter(Boolean);
-    return `<article class="merch-item">
-      <div class="merch-item-header">${merchItemLabel(product, item.productId)}<span>× ${escapeHtml(item.quantity || "—")}</span></div>
-      <p class="form-hint">${skus.map((sku) => escapeHtml(sku.spec)).join("、") || "规格待配置"}</p>
-    </article>`;
-  }).join("") || '<p class="merch-empty">尚未添加商品</p>'}`;
-}
-
-function merchPreviewRecommendations(record) {
-  const members = record.items.map((item) => merchProduct(item.productId)).filter(isMerchSaleable);
-  return `<label class="merch-field">模拟打开商品详情<select id="merchRecommendationSource" ${members.length ? "" : "disabled"}>
-    ${merchOptions(members.map((product) => [product.id, product.name]), "", members.length ? "" : "暂无可售商品")}
-  </select></label>
-  <div class="merch-preview-results" id="merchRecommendationResults"></div>`;
-}
-
-function updateMerchRecommendationPreview(record) {
-  const source = document.querySelector("#merchRecommendationSource").value;
-  const matches = record.items.filter((item) => item.productId !== source)
-    .map((item) => merchProduct(item.productId)).filter(isMerchSaleable);
-  document.querySelector("#merchRecommendationResults").innerHTML = matches.length && source ? `<h4>搭配推荐</h4>
-    <p class="form-hint">客户可分别选购，按商品正常售价计算。</p>
-    ${matches.map((product) => `<article class="merch-item"><div class="merch-item-header">${merchItemLabel(product, product.id)}<b>${merchRange(product)}</b></div></article>`).join("")}` :
-    '<p class="merch-empty">此商品详情页没有可展示的推荐</p>';
-}
-
-function merchPreviewAddons(record) {
-  return `<div class="merch-preview-results">
-    <h4>可选加购配件</h4>
-    ${record.items.map((item) => {
-      const product = merchProduct(item.productId);
-      const skus = product?.status === "上架" && isMerchAccessory(product) ? product.skus.filter((sku) => canSellMerchSku(product, sku)) : [];
-      if (!skus.length || !validMerchPrice(item.price) || !validMerchQuantity(item.limit)) return "";
-      return `<article class="merch-item merch-preview-addon" data-preview-product="${escapeHtml(product.id)}">
-        <div class="merch-item-header">${merchItemLabel(product, product.id)}<b>${merchPrice(item.price)} / 件</b></div>
-        <p class="form-hint">每单最多 ${item.limit} 件享加购价，超额按正常售价。</p>
-        <div class="merch-preview-selection">
-          <label class="merch-field"><span>规格</span><select data-preview-sku>${merchOptions(skus.map((sku) => [sku.code, sku.spec]), "")}</select></label>
-          <label class="merch-field"><span>加购数量</span><input type="number" min="0" step="1" value="0" data-preview-qty /></label>
-        </div>
-        <p data-preview-price class="merch-preview-price"></p>
-      </article>`;
-    }).filter(Boolean).join("") || '<p class="merch-empty">当前无可预览的配件</p>'}
-    <p class="merch-preview-total">配件小计 <strong id="merchPreviewTotal"></strong></p>
-    <p class="form-hint">本预览按每款单规格试算。跨规格额度、多组重叠、限时折扣及免运规则待确认。</p>
-  </div>`;
-}
-
-function updateMerchAddonPreview(record) {
-  let total = 0;
-  let hasInvalidQuantity = false;
-  for (const row of merchPreviewBody.querySelectorAll("[data-preview-product]")) {
-    const item = record.items.find((entry) => entry.productId === row.dataset.previewProduct);
-    const product = merchProduct(item.productId);
-    const sku = product.skus.find((entry) => entry.code === row.querySelector("[data-preview-sku]").value);
-    const quantityInput = row.querySelector("[data-preview-qty]");
-    quantityInput.max = sku.stock;
-    const quantity = quantityInput.valueAsNumber;
-    const output = row.querySelector("[data-preview-price]");
-    const invalid = !Number.isInteger(quantity) || quantity < 0 || quantity > sku.stock;
-    output.classList.toggle("merch-warning-text", invalid);
-    if (invalid) {
-      hasInvalidQuantity = true;
-      output.textContent = `请输入 0 到 ${sku.stock} 之间的整数，该规格当前可售 ${sku.stock} 件。`;
-      continue;
-    }
-    const discounted = Math.min(quantity, Number(item.limit));
-    const regular = quantity - discounted;
-    const subtotal = discounted * merchCents(item.price) + regular * merchCents(sku.price);
-    total += subtotal;
-    output.textContent = `${discounted} 件 × ${merchPrice(item.price)} + ${regular} 件 × ${merchPrice(sku.price)} = ${merchPrice(subtotal / 100)}`;
-  }
-  document.querySelector("#merchPreviewTotal").textContent = hasInvalidQuantity ? "请调整数量" : merchPrice(total / 100);
-}
-
-function openMerchPreview(record) {
-  if (!canUseMerchandising(record.type) || record.storeId !== currentStoreId) return;
-  const issues = merchValidationMessages(record);
-  const render = { bundles: merchPreviewBundle, recommendations: merchPreviewRecommendations, checkoutAddons: merchPreviewAddons };
-  merchPreviewBody.innerHTML = `<div class="merch-preview-summary">${merchBadge(record.id ? merchStatus(record) : "未保存")}
-    <span>模拟客户页面</span></div>
-    ${issues.length ? `<details class="merch-preview-warning"><summary>${issues.length} 项配置待核对</summary><ul>${issues.map((issue) => `<li>${escapeHtml(issue)}</li>`).join("")}</ul></details>` : ""}
-    ${render[record.type](record)}`;
-  merchPreviewBody.oninput = null;
-  if (record.type === "recommendations") {
-    merchPreviewBody.oninput = () => updateMerchRecommendationPreview(record);
-    updateMerchRecommendationPreview(record);
-  }
-  if (record.type === "checkoutAddons") {
-    merchPreviewBody.oninput = () => updateMerchAddonPreview(record);
-    updateMerchAddonPreview(record);
-  }
-  merchPreview.showModal();
-  merchPreviewBody.scrollTop = 0;
-}
-
 for (const type of Object.keys(merchandisingSections)) {
   const page = merchPage(type);
   page.addEventListener("input", (event) => {
@@ -705,12 +593,11 @@ for (const type of Object.keys(merchandisingSections)) {
     const record = merchRecord(type, event.target.closest("[data-record-id]")?.dataset.recordId);
     if (!record) return;
     if (action === "edit") openMerchEditor(type, record);
-    if (action === "preview") openMerchPreview(record);
     if (["activate", "deactivate"].includes(action) && canUseMerchandising(type, "publish")) confirmMerchStatus(record, action);
   });
 }
 
-for (const dialog of [merchEditor, merchPicker, merchPreview]) {
+for (const dialog of [merchEditor, merchPicker]) {
   dialog.addEventListener("click", (event) => {
     if (event.target.closest("[data-close-merch]")) dialog.close();
   });
@@ -761,7 +648,6 @@ merchForm.addEventListener("click", (event) => {
   if (!button) return;
   const { record, editable } = merchDraft;
   const action = button.dataset.merchEditorAction;
-  if (action === "preview") return openMerchPreview(record);
   if (!editable) return;
   if (action === "pick") return openMerchPicker();
   if (action === "clear-image") {

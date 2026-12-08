@@ -10,7 +10,7 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
   const productSearch = document.querySelector("#topicProductSearch");
   const productCategory = document.querySelector("#topicProductCategory");
   const addProducts = document.querySelector("#topicAddProducts");
-  const preview = document.querySelector("#topicPreview");
+  const linkDialog = document.querySelector("#topicLinkDialog");
   const urlField = document.querySelector("#topicUrl");
   const linkStatus = document.querySelector("#topicLinkStatus");
   const stopDialog = document.querySelector("#topicStopDialog");
@@ -18,8 +18,9 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
   const filters = ["#topicSearch", "#topicTypeFilter", "#topicStatusFilter"].map((id) => document.querySelector(id));
   const statusLabels = { draft: "草稿", published: "已发布", stopped: "已停用" };
   const typeLabels = { 学校: "学校入学", 企业: "企业补购" };
-  const displayGroups = ["校服", "运动服", "鞋袜", "书包", "帽子", "配件", "工衣"];
   const allowed = (action = "view") => canUseMerchandising("topicPackages", action);
+  const topicUnit = (record) => units.find((unit) => unit.id === record.unitId && Object.hasOwn(typeLabels, unit.type));
+  const audienceLabels = { all: "通用", male: "男生 / 男款", female: "女生 / 女款" };
   let draft;
   let editingVersion;
   let step;
@@ -28,34 +29,34 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
 
   function sampleTopics() {
     const storeId = StoreDiscounts.demoStoreId;
-    const item = (productId, group, quantity = 1, audience = "all", required = false) =>
-      ({ productId, group, quantity, audience, required });
+    const item = (productId, quantity = 1, audience = "all", required = false) =>
+      ({ productId, quantity, audience, required });
     const school = {
-      id: "school-sjs-intake", storeId, type: "学校", unitId: "unit-sjs", status: "published",
+      id: "school-sjs-intake", storeId, unitId: "unit-sjs", status: "published",
       name: "圣若瑟新生入学选购", description: "请先查看男生或女生清单，再按所需尺码和数量选购。",
       updatedAt: "2026-12-08T03:00:00Z",
       items: [
-        item("spu-sjs-shirt", "校服", 3, "all", true),
-        item("spu-sjs-shorts", "校服", 2, "male", true),
-        item("spu-topic-sjs-skirt", "校服", 2, "female", true),
-        item("spu-topic-sjs-pe", "运动服", 2, "all", true),
-        item("spu-topic-sjs-shoes", "鞋袜", 1, "all", true),
-        item("spu-uniform-socks", "鞋袜", 3),
-        item("spu-topic-sjs-bag", "书包"),
-        item("spu-topic-sjs-hat", "帽子"),
+        item("spu-sjs-shirt", 3, "all", true),
+        item("spu-sjs-shorts", 2, "male", true),
+        item("spu-topic-sjs-skirt", 2, "female", true),
+        item("spu-topic-sjs-pe", 2, "all", true),
+        item("spu-topic-sjs-shoes", 1, "all", true),
+        item("spu-uniform-socks", 3),
+        item("spu-topic-sjs-bag"),
+        item("spu-topic-sjs-hat"),
       ],
     };
     const enterprise = {
-      id: "enterprise-boc-uniform", storeId, type: "企业", unitId: "unit-boc", status: "draft",
+      id: "enterprise-boc-uniform", storeId, unitId: "unit-boc", status: "draft",
       name: "中银员工工衣补购", description: "请按需要选择款式、尺码和数量。",
       updatedAt: "2026-12-08T02:30:00Z",
       items: [
-        item("spu-topic-boc-shirt-m", "工衣", 1, "male"),
-        item("spu-topic-boc-shirt-f", "工衣", 1, "female"),
-        item("spu-topic-boc-trousers", "工衣"),
+        item("spu-topic-boc-shirt-m", 1, "male"),
+        item("spu-topic-boc-shirt-f", 1, "female"),
+        item("spu-topic-boc-trousers"),
       ],
     };
-    school.publishedPreview = previewData(school);
+    school.publishedPreview = publishedPageData(school);
     return [school, enterprise];
   }
 
@@ -93,7 +94,7 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
     if (!allowed()) return;
     const [search, type, status] = filters.map((field) => field.value.trim());
     const matches = records().filter((record) => record.storeId === currentStoreId &&
-      (!type || record.type === type) && (!status || record.status === status) &&
+      (!type || topicUnit(record)?.type === type) && (!status || record.status === status) &&
       (record.name + " " + getUnitName(record.unitId)).toLowerCase().includes(search.toLowerCase()));
     matches.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
     const result = getPageSlice(matches, "topicPackages");
@@ -101,6 +102,7 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
 
     document.querySelector("#topicRows").innerHTML = result.rows.map((record) => {
       const published = record.status === "published";
+      const unit = topicUnit(record);
       const required = record.items.filter((item) => item.required).length;
       const edit = allowed("edit") && (!published || allowed("publish"))
         ? '<button type="button" class="text-btn" data-topic-action="edit">编辑</button>' : "";
@@ -108,12 +110,12 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
         ? '<button type="button" class="text-btn" data-topic-action="stop">停用</button>' : "";
       const link = published ? '<button type="button" class="text-btn" data-topic-action="link">专题链接</button>' : "";
       return '<tr data-topic-id="' + escapeHtml(record.id) + '">' +
-        '<td><strong>' + escapeHtml(record.name) + '</strong><small>' + typeLabels[record.type] + '</small></td>' +
-        '<td>' + escapeHtml(record.unitId ? getUnitName(record.unitId) : "待绑定") + '</td>' +
-        '<td>' + record.items.length + ' 款商品' + (record.type === "学校" ? '<small>' + required + ' 款入学必备</small>' : '') + '</td>' +
+        '<td><strong>' + escapeHtml(record.name) + '</strong><small>' + escapeHtml(typeLabels[unit?.type] || "待绑定单位") + '</small></td>' +
+        '<td>' + escapeHtml(unit ? getUnitName(unit.id) : "待绑定") + '</td>' +
+        '<td>' + record.items.length + ' 款商品' + (unit?.type === "学校" ? '<small>' + required + ' 款入学必备</small>' : '') + '</td>' +
         '<td><span class="badge ' + (published ? "up" : record.status === "stopped" ? "down" : "") + '">' + statusLabels[record.status] + '</span></td>' +
         '<td>' + escapeHtml(merchUpdated(record)) + '</td>' +
-        '<td><div class="row-actions"><button type="button" class="text-btn" data-topic-action="preview">预览</button>' + edit + link + stop + '</div></td></tr>';
+        '<td><div class="row-actions">' + edit + link + stop + '</div></td></tr>';
     }).join("") || '<tr><td colspan="6" class="topic-empty">' + (search || type || status ? "没有符合筛选条件的专题。" : "本店暂无专题套餐。") + '</td></tr>';
     renderPagination("topicPackages", result.total, result.totalPages);
   }
@@ -123,16 +125,18 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
       '<option value="' + escapeHtml(value) + '"' + (value === selected ? " selected" : "") + '>' + escapeHtml(label) + '</option>').join("");
   }
 
-  function previewData(record) {
+  function publishedPageData(record) {
     const catalog = new Map(products.filter((product) =>
       (product.storeId || StoreDiscounts.demoStoreId) === record.storeId).map((product) => [product.id, product]));
+    const unit = topicUnit(record);
     return {
-      name: record.name, type: record.type, description: record.description,
-      unitName: units.find((unit) => unit.id === record.unitId)?.name,
+      name: record.name, type: unit.type, description: record.description, unitName: unit.name,
       items: record.items.map((item) => {
         const product = catalog.get(item.productId);
+        const category = categories.find((entry) => entry.id === product?.categoryId);
         return {
-          ...item, group: item.group || "其他商品", name: product?.name || "商品不可用", image: product?.thumb,
+          ...item, category: category?.name || "其他商品",
+          name: product?.name || "商品不可用", image: product?.thumb,
           price: product ? merchRange(product) : "—",
           specs: product?.skus.filter((sku) => sku.saleable).map((sku) => sku.spec) || [],
         };
@@ -140,24 +144,18 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
     };
   }
 
-  function openPreview(record, showLink = false) {
-    TopicPackagePreview.render(document.querySelector("#topicPreviewBody"),
-      showLink ? record.publishedPreview : previewData(record));
-    document.querySelector("#topicPreviewLink").hidden = !showLink;
-    if (showLink) {
-      const url = new URL("./topic-preview.html", location.href);
-      url.searchParams.set("id", record.id);
-      urlField.value = url.href;
-      document.querySelector("#topicOpenLink").href = url.href;
-      linkStatus.textContent = "原型链接使用当前浏览器的演示数据。";
-    }
-    preview.showModal();
+  function openLink(record) {
+    const url = new URL("./topic-preview.html", location.href);
+    url.searchParams.set("id", record.id);
+    urlField.value = url.href;
+    linkStatus.textContent = "原型链接使用当前浏览器的演示数据。";
+    linkDialog.showModal();
   }
 
   function openEditor(record) {
     if (!allowed("edit") || (record?.status === "published" && !allowed("publish"))) return;
     draft = record ? structuredClone(record) : {
-      id: crypto.randomUUID(), storeId: currentStoreId, type: "学校", status: "draft",
+      id: crypto.randomUUID(), storeId: currentStoreId, status: "draft",
       name: "", description: "", unitId: "", items: [],
     };
     editingVersion = record?.updatedAt;
@@ -168,45 +166,60 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
   }
 
   function infoFields() {
-    return '<div class="form-grid topic-form-grid">' +
-      '<label><span>专题名称</span><input name="name" maxlength="60" required value="' + escapeHtml(draft.name) + '" placeholder="例如 圣若瑟新生入学选购" /></label>' +
-      '<label><span>专题类型</span><select name="type">' + topicOptions(Object.entries(typeLabels), draft.type) + '</select></label>' +
-      '<label class="topic-field-wide"><span>选购说明（选填）</span><textarea name="description" maxlength="300" rows="3" placeholder="填写选购、尺码或交付说明">' + escapeHtml(draft.description) + '</textarea></label></div>';
+    return `<div class="form-grid topic-form-grid">
+      <label class="topic-field-wide"><span>专题名称</span><input name="name" maxlength="60" required value="${escapeHtml(draft.name)}" placeholder="例如 圣若瑟新生入学选购" /></label>
+      <label class="topic-field-wide"><span>选购说明（选填）</span><textarea name="description" maxlength="300" rows="3" placeholder="填写选购、尺码或交付说明">${escapeHtml(draft.description)}</textarea></label>
+    </div>`;
   }
 
   function configuredProducts() {
-    const school = draft.type === "学校";
-    const audiences = school ? { all: "通用", male: "男生清单", female: "女生清单" } : TopicPackagePreview.audiences;
     const rows = draft.items.map((item, index) => {
       const product = merchProduct(item.productId);
-      const field = (name) => 'data-topic-field="' + name + '"';
-      return '<tr data-topic-item="' + index + '"><td>' + merchItemLabel(product, item.productId) + '</td>' +
-        '<td><input ' + field("group") + ' aria-label="商品分组" list="topicGroupOptions" maxlength="20" value="' + escapeHtml(item.group) + '" /></td>' +
-        '<td><select ' + field("audience") + ' aria-label="适用清单">' + topicOptions(Object.entries(audiences), item.audience) + '</select></td>' +
-        '<td><input ' + field("quantity") + ' aria-label="建议数量" type="number" min="1" step="1" value="' + escapeHtml(item.quantity) + '" /></td>' +
-        (school ? '<td><input type="checkbox" ' + field("required") + ' aria-label="入学必备"' + (item.required ? " checked" : "") + ' /></td>' : '') +
-        '<td><button class="text-btn" type="button" data-topic-editor-action="remove" aria-label="移除 ' + escapeHtml(product?.name || item.productId) + '">移除</button></td></tr>';
+      return `<tr data-topic-item="${index}">
+        <td>${merchItemLabel(product, item.productId)}</td>
+        <td><select data-topic-field="audience" aria-label="适用清单">${topicOptions(Object.entries(audienceLabels), item.audience)}</select></td>
+        <td><input data-topic-field="quantity" aria-label="建议数量" type="number" min="1" step="1" value="${escapeHtml(item.quantity)}" /></td>
+        <td><button class="text-btn" type="button" data-topic-editor-action="remove" aria-label="移除 ${escapeHtml(product?.name || item.productId)}">移除</button></td>
+      </tr>`;
     }).join("");
-    return '<div class="topic-section-head"><div><h4>选购商品（' + draft.items.length + ' 款）</h4><p class="form-hint">' +
-      (school ? "通用商品会出现在男生、女生两份清单。漏选入学必备商品时，家长可确认后继续结算。" : "员工可按需勾选商品并调整购买数量。") +
-      '</p></div><button class="ghost-btn" type="button" data-topic-editor-action="pick">添加商品</button></div>' +
-      '<datalist id="topicGroupOptions">' + displayGroups.map((name) => '<option value="' + name + '"></option>').join("") + '</datalist>' +
-      '<div class="table-wrap"><table class="topic-config-table"><thead><tr><th scope="col">商品</th><th scope="col">展示分组</th><th scope="col">适用清单</th><th scope="col">建议数量</th>' +
-      (school ? '<th scope="col">入学必备</th>' : '') + '<th scope="col">操作</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="' + (school ? 6 : 5) + '" class="topic-empty">请选择本店商品，再设置分组和建议数量。</td></tr>') +
-      '</tbody></table></div>';
+    return `<div class="topic-section-head">
+      <h4>选购商品（${draft.items.length} 款）</h4>
+      <button class="ghost-btn" type="button" data-topic-editor-action="pick">添加商品</button>
+    </div>
+    <div class="table-wrap"><table class="topic-config-table">
+      <thead><tr><th scope="col">商品</th><th scope="col">适用清单</th><th scope="col">建议数量</th><th scope="col">操作</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4" class="topic-empty">请选择本店商品，再设置适用清单和建议数量。</td></tr>'}</tbody>
+    </table></div>`;
+  }
+
+  function schoolRequirements() {
+    if (topicUnit(draft)?.type !== "学校") return "";
+    const choices = draft.items.map((item, index) => {
+      const product = merchProduct(item.productId);
+      return `<label class="topic-requirement" data-topic-item="${index}">
+        <input type="checkbox" data-topic-field="required" ${item.required ? "checked" : ""} />
+        <span>${escapeHtml(product?.name || item.productId)}</span>
+      </label>`;
+    }).join("");
+    return `<fieldset class="topic-requirements">
+      <legend>入学必备商品</legend>
+      <p class="form-hint">家长漏选勾选的商品时会收到提醒，确认后仍可继续结算。</p>
+      <div class="topic-required-products">${choices}</div>
+    </fieldset>`;
   }
 
   function releaseFields() {
-    const unitOptions = units.filter((unit) => unit.type === draft.type).map((unit) => [unit.id, unit.name]);
-    const requiredCount = draft.items.filter((item) => item.required).length;
-    return '<div class="form-grid topic-form-grid"><label><span>关联' + draft.type + '</span><select name="unitId" required>' +
-      topicOptions([["", "请选择" + draft.type], ...unitOptions], draft.unitId) + '</select></label></div>' +
-      '<div class="topic-review"><dl><div><dt>专题名称</dt><dd>' + escapeHtml(draft.name) + '</dd></div>' +
-      '<div><dt>选购商品</dt><dd>' + draft.items.length + ' 款' +
-      (draft.type === "学校" ? '，其中 ' + requiredCount + ' 款入学必备' : '') +
-      '</dd></div></dl><button class="ghost-btn" type="button" data-topic-editor-action="preview">预览专题页</button></div>' +
-      '<p class="form-hint">发布后生成专题页链接。</p>';
+    const groups = Object.keys(typeLabels).map((type) => {
+      const choices = units.filter((unit) => unit.type === type).map((unit) => [unit.id, unit.name]);
+      return `<optgroup label="${type}">${topicOptions(choices, draft.unitId)}</optgroup>`;
+    }).join("");
+    return `<div class="form-grid topic-form-grid">
+      <label class="topic-field-wide"><span>关联单位</span><select name="unitId" required>
+        <option value="">请选择学校或企业</option>${groups}
+      </select></label>
+    </div>
+    <div id="topicSchoolRequirements">${schoolRequirements()}</div>
+    <p class="form-hint">发布后生成专题页链接。</p>`;
   }
 
   function renderEditor({ focus = true } = {}) {
@@ -232,11 +245,11 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
     for (const item of draft.items) {
       const product = merchProduct(item.productId);
       if (!isMerchSaleable(product)) return (product?.name || item.productId) + " 当前不可售，请移除后再发布。";
-      if (!item.group.trim() || !validMerchQuantity(String(item.quantity))) {
-        return product.name + " 需要填写展示分组和正整数建议数量。";
+      if (!validMerchQuantity(String(item.quantity))) {
+        return product.name + " 需要填写正整数建议数量。";
       }
     }
-    if (level >= 3 && !units.some((unit) => unit.id === draft.unitId && unit.type === draft.type)) return "请选择关联" + draft.type + "。";
+    if (level >= 3 && !topicUnit(draft)) return "请选择关联学校或企业。";
     return "";
   }
 
@@ -260,33 +273,24 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
       error.textContent = problem;
       return;
     }
+    const unit = topicUnit(draft);
     const record = {
-      ...draft, name: draft.name.trim(), description: draft.description.trim(),
+      id: draft.id, storeId: draft.storeId, unitId: draft.unitId,
+      name: draft.name.trim(), description: draft.description.trim(),
       status: publish ? "published" : draft.status, updatedAt: new Date().toISOString(),
-      items: draft.items.map((item) => ({
-        ...item, group: item.group.trim(), required: draft.type === "学校" && item.required,
-        quantity: publish ? Number(item.quantity) : item.quantity,
+      items: draft.items.map(({ productId, audience, required, quantity }) => ({
+        productId, audience, required: unit?.type !== "企业" && Boolean(required),
+        quantity: publish ? Number(quantity) : quantity,
       })),
     };
-    if (publish) record.publishedPreview = previewData(record);
+    if (publish) record.publishedPreview = publishedPageData(record);
     error.textContent = persistRecord(record, editingVersion);
     if (error.textContent) return;
     editor.close();
     if (publish) showMessage("专题已发布，链接已生成。");
     else showMessage(record.status === "stopped" ? "已保存，专题仍处于停用状态。" : "专题已保存为草稿。");
     renderTopicPackages();
-    if (publish) openPreview(record, true);
-  }
-
-  function defaultGroup(product) {
-    if (draft.type === "企业") return "工衣";
-    const label = product.name;
-    if (/书包/.test(label)) return "书包";
-    if (/帽/.test(label)) return "帽子";
-    if (/鞋|袜/.test(label)) return "鞋袜";
-    if (/运动|体育/.test(label)) return "运动服";
-    if (product.categoryId === "cat-school-accessories") return "配件";
-    return "校服";
+    if (publish) openLink(record);
   }
 
   function openPicker() {
@@ -329,7 +333,7 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
     for (const productId of chosenProducts) {
       const product = merchProduct(productId);
       if (!isMerchSaleable(product) || configured.has(productId)) continue;
-      draft.items.push({ productId, group: defaultGroup(product), quantity: 1, audience: "all", required: false });
+      draft.items.push({ productId, quantity: 1, audience: "all", required: false });
     }
     picker.close();
     renderEditor({ focus: false });
@@ -353,8 +357,7 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
     const record = findTopic(event.target.closest("tr").dataset.topicId);
     if (!record) return;
     if (action === "edit") openEditor(record);
-    if (action === "preview") openPreview(record, record.status === "published");
-    if (action === "link" && record.status === "published") openPreview(record, true);
+    if (action === "link" && record.status === "published") openLink(record);
     if (action === "stop" && allowed("publish") && record.status === "published") {
       pendingStop = record;
       stopDialog.returnValue = "";
@@ -373,22 +376,20 @@ const { updateTopicAccess, renderTopicPackages, renderTopicProducts } = (() => {
   body.addEventListener("input", (event) => {
     error.textContent = "";
     const input = event.target;
-    if (["name", "description", "unitId"].includes(input.name)) draft[input.name] = input.value;
+    if (["name", "description"].includes(input.name)) draft[input.name] = input.value;
     const field = input.dataset.topicField;
     if (!field) return;
-    const item = draft.items[Number(input.closest("tr").dataset.topicItem)];
+    const item = draft.items[Number(input.closest("[data-topic-item]").dataset.topicItem)];
     item[field] = field === "required" ? input.checked : input.value;
   });
   body.addEventListener("change", (event) => {
-    if (event.target.name !== "type") return;
-    draft.type = event.target.value;
-    draft.unitId = "";
-    if (draft.type === "企业") draft.items.forEach((item) => { item.required = false; });
+    if (event.target.name !== "unitId") return;
+    draft.unitId = event.target.value;
+    body.querySelector("#topicSchoolRequirements").innerHTML = schoolRequirements();
   });
   body.addEventListener("click", (event) => {
     const action = event.target.closest("[data-topic-editor-action]")?.dataset.topicEditorAction;
     if (action === "pick") openPicker();
-    if (action === "preview") openPreview(draft);
     if (action === "remove") {
       draft.items.splice(Number(event.target.closest("tr").dataset.topicItem), 1);
       renderEditor();

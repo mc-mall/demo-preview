@@ -343,8 +343,8 @@
             </div>
             <div class="filter-row topic-filters">
               <label class="search-box"><span aria-hidden="true">⌕</span><input id="topicSearch" type="search" placeholder="搜索专题名称或单位" aria-label="搜索专题名称或单位" /></label>
-              <select id="topicTypeFilter" aria-label="筛选专题类型">
-                <option value="">全部类型</option><option value="学校">学校入学</option><option value="企业">企业补购</option>
+              <select id="topicTypeFilter" aria-label="筛选单位类型">
+                <option value="">全部单位类型</option><option value="学校">学校入学</option><option value="企业">企业补购</option>
               </select>
               <select id="topicStatusFilter" aria-label="筛选专题状态">
                 <option value="">全部状态</option><option value="draft">草稿</option><option value="published">已发布</option><option value="stopped">已停用</option>
@@ -1679,14 +1679,6 @@
         <button class="primary-btn" type="button" id="merchPickerAdd">加入配置</button>
       </div>
     </dialog>
-    <dialog id="merchPreview" class="manage-dialog merch-preview" aria-labelledby="merchPreviewTitle">
-      <div class="dialog-head">
-        <h3 id="merchPreviewTitle">客户视角预览</h3>
-        <button class="icon-btn" type="button" data-close-merch aria-label="关闭">×</button>
-      </div>
-      <div id="merchPreviewBody" class="merch-preview-scroll"></div>
-      <div class="dialog-actions"><button class="ghost-btn" type="button" data-close-merch>返回</button></div>
-    </dialog>
     <dialog id="merchConfirm" class="manage-dialog" aria-labelledby="merchConfirmTitle">
       <form method="dialog" class="dialog-form">
         <div class="dialog-head"><h3 id="merchConfirmTitle"></h3></div>
@@ -1745,21 +1737,16 @@
       </div>
     </dialog>
 
-    <dialog id="topicPreview" class="manage-dialog topic-preview-dialog" aria-labelledby="topicPreviewTitle">
+    <dialog id="topicLinkDialog" class="manage-dialog topic-link-dialog" aria-labelledby="topicLinkTitle">
       <div class="dialog-head">
-        <h3 id="topicPreviewTitle">专题页预览</h3>
+        <h3 id="topicLinkTitle">专题链接</h3>
         <button class="icon-btn" type="button" data-topic-close aria-label="关闭">×</button>
       </div>
-      <div id="topicPreviewBody" class="topic-preview-body"></div>
-      <div id="topicPreviewLink" class="topic-preview-link" hidden>
-        <label for="topicUrl">专题页链接</label>
-        <div>
-          <input id="topicUrl" type="url" readonly />
-          <button id="topicCopyLink" class="ghost-btn" type="button">复制链接</button>
-          <a id="topicOpenLink" class="ghost-btn topic-link-button" target="_blank" rel="noopener">打开链接</a>
-        </div>
-        <p id="topicLinkStatus" class="form-hint" role="status">原型链接使用当前浏览器的演示数据。</p>
+      <div class="topic-link-field">
+        <input id="topicUrl" type="url" aria-label="专题页链接" readonly />
+        <button id="topicCopyLink" class="ghost-btn" type="button">复制链接</button>
       </div>
+      <p id="topicLinkStatus" class="form-hint" role="status"></p>
     </dialog>
 
     <dialog id="topicStopDialog" class="manage-dialog" aria-labelledby="topicStopTitle">

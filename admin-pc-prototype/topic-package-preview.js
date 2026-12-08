@@ -1,6 +1,5 @@
 const TopicPackagePreview = (() => {
   const storageKey = "mc-mall-admin-topic-packages-v1";
-  const audiences = { all: "通用", male: "男款", female: "女款" };
 
   function read() {
     const data = JSON.parse(localStorage.getItem(storageKey));
@@ -46,8 +45,9 @@ const TopicPackagePreview = (() => {
     const groups = new Map();
     for (const item of topic.items) {
       if (audience !== "all" && item.audience !== "all" && item.audience !== audience) continue;
-      if (!groups.has(item.group)) groups.set(item.group, []);
-      groups.get(item.group).push(item);
+      const category = item.category || item.group || "其他商品";
+      if (!groups.has(category)) groups.set(category, []);
+      groups.get(category).push(item);
     }
     for (const [group, items] of groups) {
       const section = element("section", "", "topic-preview-group");
@@ -89,7 +89,7 @@ const TopicPackagePreview = (() => {
     if (localStorage.getItem(storageKey) === null) write(samples());
   }
 
-  return { read, write, initialize, render, audiences };
+  return { read, write, initialize, render };
 })();
 
 const publishedTopicPage = document.querySelector("#publishedTopic");
@@ -103,7 +103,7 @@ if (publishedTopicPage) {
       // Missing or unavailable storage is shown as an unavailable topic.
     }
     TopicPackagePreview.render(publishedTopicPage, record?.publishedPreview);
-    document.title = record?.name || "专题页预览";
+    document.title = record?.name || "专题选购清单";
   };
   showPublishedTopic();
   window.addEventListener("storage", showPublishedTopic);

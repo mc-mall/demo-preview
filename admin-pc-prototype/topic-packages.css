@@ -49,13 +49,13 @@
 
 .topic-editor,
 .topic-picker,
-.topic-preview-dialog {
+.topic-link-dialog {
   max-height: calc(100vh - 48px);
 }
 
 .topic-editor .dialog-head,
 .topic-picker .dialog-head,
-.topic-preview-dialog .dialog-head {
+.topic-link-dialog .dialog-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -63,7 +63,7 @@
   margin-bottom: 14px;
 }
 
-:is(.topic-editor, .topic-picker, .topic-preview-dialog) .dialog-head .icon-btn {
+:is(.topic-editor, .topic-picker, .topic-link-dialog) .dialog-head .icon-btn {
   min-height: 32px;
   width: 32px;
   padding: 0;
@@ -79,7 +79,7 @@
 
 .topic-editor h3,
 .topic-picker h3,
-.topic-preview-dialog .dialog-head h3 {
+.topic-link-dialog .dialog-head h3 {
   margin: 0;
   font-size: 18px;
 }
@@ -155,7 +155,7 @@
 
 .topic-section-head {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   margin: 0 0 12px;
@@ -164,10 +164,6 @@
 .topic-section-head h4 {
   font-size: 15px;
   margin: 0;
-}
-
-.topic-section-head .form-hint {
-  margin: 4px 0 0;
 }
 
 .topic-section-head button {
@@ -188,7 +184,6 @@
   width: 75px;
 }
 
-.topic-config-table input[type="checkbox"],
 .topic-picker input[type="checkbox"] {
   width: 16px;
   height: 16px;
@@ -242,48 +237,46 @@
   z-index: 1;
 }
 
-.topic-review {
+.topic-requirements {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.topic-requirements legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.topic-requirements .form-hint {
+  margin: 0 0 8px;
+}
+
+.topic-required-products {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+.topic-requirement {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #f8fafc;
+  min-height: 30px;
+  color: var(--ink);
+  font-weight: 500;
 }
 
-.topic-review dl {
+.topic-requirement input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
   margin: 0;
-  display: grid;
-  gap: 6px;
+  accent-color: var(--primary);
 }
 
-.topic-review dl div {
-  display: grid;
-  grid-template-columns: 62px 1fr;
-  gap: 10px;
-}
-
-.topic-review dt {
-  color: var(--muted);
-}
-
-.topic-review dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.topic-preview-dialog {
-  width: min(760px, calc(100vw - 72px));
-}
-
-.topic-preview-body {
-  max-height: min(58vh, calc(100vh - 223px));
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+.topic-link-dialog {
+  width: min(620px, calc(100vw - 72px));
 }
 
 .topic-preview-header {
@@ -378,34 +371,17 @@
   font-size: 13px;
 }
 
-.topic-preview-link {
-  margin-top: 12px;
-}
-
-.topic-preview-link label {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 13px;
-}
-
-.topic-preview-link > div {
+.topic-link-field {
   display: flex;
   gap: 8px;
 }
 
-.topic-preview-link input {
+.topic-link-field input {
   min-width: 0;
 }
 
-.topic-preview-link button,
-.topic-link-button {
+.topic-link-field button {
   flex-shrink: 0;
-}
-
-.topic-link-button {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
 }
 
 .topic-preview-page {
@@ -434,14 +410,14 @@
 
 #topicPackagesPage [hidden],
 .topic-editor [hidden],
-.topic-preview-dialog [hidden] {
+.topic-link-dialog [hidden] {
   display: none;
 }
 
 @media (max-width: 760px) {
   .topic-editor,
   .topic-picker,
-  .topic-preview-dialog {
+  .topic-link-dialog {
     width: calc(100vw - 32px);
   }
 
@@ -462,7 +438,7 @@
     margin-left: auto;
   }
 
-  .topic-preview-link > div {
-    flex-wrap: wrap;
+  .topic-required-products {
+    grid-template-columns: 1fr;
   }
 }
