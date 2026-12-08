@@ -94,8 +94,13 @@ function recommendationProducts(product) {
   return products.filter((item) => item.id !== product.id && ids.has(item.id) && item.skus.some((sku) => isSellable(item, sku)));
 }
 
+function isCheckoutAddonTrigger(row) {
+  if (row.product.bundle) return !stockIssue([row]);
+  return row.product.checkoutAddonTrigger && isSellable(row.product, row.sku);
+}
+
 function checkoutAddonOffers(rows, now = Date.now()) {
-  if (!rows.some((row) => !row.product.bundle && row.product.checkoutAddonTrigger && isSellable(row.product, row.sku))) return new Map();
+  if (!rows.some(isCheckoutAddonTrigger)) return new Map();
   const offers = new Map();
   for (const group of merchandisingRecords("checkoutAddons")) {
     if ((group.startsAt && Date.parse(group.startsAt + "+08:00") > now) ||

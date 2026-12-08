@@ -1085,7 +1085,7 @@ function submitOrder() {
         groupId: item.offer.groupId, skuCode: item.sku.code,
         discountedQuantity: item.discounted, discountedPrice: item.offer.price / 100,
         regularQuantity: item.qty - item.discounted, regularPrice: item.regular / 100,
-        triggerIds: [...new Set(rows.filter((row) => !row.product.bundle && row.product.checkoutAddonTrigger).map((row) => row.product.id))],
+        triggerIds: [...new Set(rows.filter(isCheckoutAddonTrigger).map((row) => row.product.id))],
         priceDetails: addonPriceDetails(item),
       },
     }))),
