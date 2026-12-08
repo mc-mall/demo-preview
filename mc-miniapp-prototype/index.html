@@ -421,7 +421,7 @@
     <p id="checkoutAddonDialogStatus" class="merch-error" role="status" hidden></p>
     <div id="checkoutAddonOfferCards" class="checkout-addon-offer-cards" aria-label="可加购商品"></div>
     <div class="checkout-addon-dialog-footer">
-      <form method="dialog"><button class="ghost-action" type="submit">跳过加购</button></form>
+      <form method="dialog"><button id="checkoutAddonSkip" class="ghost-action" type="submit">跳过加购</button></form>
       <div id="checkoutAddonOfferNav" class="merch-recommendation-nav" hidden>
         <button type="button" data-addon-slide="-1" aria-label="上一个加购商品" aria-controls="checkoutAddonOfferCards">‹</button>
         <button type="button" data-addon-slide="1" aria-label="下一个加购商品" aria-controls="checkoutAddonOfferCards">›</button>
@@ -433,12 +433,11 @@
     <form method="dialog">
       <button class="close-btn" value="cancel" aria-label="关闭">×</button>
       <h3 id="merchSkuTitle"></h3>
-      <p id="merchSkuHint"></p>
       <label><span>规格</span><select id="merchSkuSelect"></select></label>
       <label><span>数量</span><input id="merchSkuQty" type="number" inputmode="numeric" min="1" step="1" value="1" /></label>
       <p id="merchSkuPrice" class="merch-price-preview" aria-live="polite"></p>
       <p id="merchSkuError" class="merch-error" role="status" hidden></p>
-      <button id="merchSkuConfirm" class="primary-action block" type="button"></button>
+      <button id="merchSkuConfirm" class="primary-action block" type="button">加入购物车</button>
     </form>
   </dialog>
 

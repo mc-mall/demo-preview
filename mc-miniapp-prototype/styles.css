@@ -5429,21 +5429,21 @@ body {
 }
 .bundle-option strong { display: block; font-size: 13px; line-height: 1.4; }
 .bundle-option small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
-.bundle-sku-list {
+.merch-sku-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-top: 8px;
 }
-.bundle-sku {
+.merch-sku-choice {
   position: relative;
   display: inline-flex;
   max-width: 100%;
   min-width: 44px;
   text-align: center;
 }
-.bundle-sku input {
+.merch-sku-choice input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -5452,7 +5452,7 @@ body {
   opacity: 0;
   cursor: pointer;
 }
-.bundle-sku > span {
+.merch-sku-choice > span {
   display: grid;
   place-items: center;
   width: 100%;
@@ -5466,18 +5466,18 @@ body {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.bundle-sku input:checked + span {
+.merch-sku-choice input:checked + span {
   border-color: var(--brand);
   background: var(--brand-light);
   color: var(--brand);
   font-weight: 600;
 }
-.bundle-sku input:focus-visible + span {
+.merch-sku-choice input:focus-visible + span {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-.bundle-sku input:disabled { cursor: not-allowed; }
-.bundle-sku input:disabled + span {
+.merch-sku-choice input:disabled { cursor: not-allowed; }
+.merch-sku-choice input:disabled + span {
   border-color: var(--line);
   background: var(--soft);
   color: var(--muted);
@@ -5691,21 +5691,18 @@ body {
 .checkout-addon-offer-body h4 { margin: 0; font-size: 16px; }
 .checkout-addon-offer-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .checkout-addon-offer-price strong { color: var(--danger); font-size: 22px; line-height: 1.2; }
-.checkout-addon-offer-price del, .checkout-addon-offer-price span, .checkout-addon-offer-fields span { color: var(--muted); font-size: 12px; }
-.checkout-addon-offer-fields { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 8px; }
-.checkout-addon-offer-fields label { display: grid; min-width: 0; gap: 4px; }
-.checkout-addon-offer-fields select, .checkout-addon-offer-fields input {
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  padding: 0 4px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--ink);
-  background: #fff;
-  font: inherit;
-  font-size: 13px;
+.checkout-addon-offer-price del, .checkout-addon-offer-price span, .checkout-addon-field-title {
+  color: var(--muted);
+  font-size: 12px;
 }
+.checkout-addon-offer-body .merch-sku-list { margin-top: 4px; }
+.checkout-addon-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.checkout-addon-quantity .stepper button:focus-visible { outline-offset: -2px; }
 .checkout-addon-offer-total { flex: 1; min-height: 32px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .checkout-addon-offer button:disabled { opacity: 0.45; cursor: not-allowed; }
 .checkout-addon-dialog-footer { align-items: center; }

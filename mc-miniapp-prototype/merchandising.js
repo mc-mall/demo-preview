@@ -166,7 +166,7 @@ function componentDetails(components, sets) {
     `${escapeHtml(product.name)} · ${escapeHtml(sku?.spec || "规格需重选")} × ${quantity * sets}`).join("<br>");
 }
 
-function bundleSkuLabels(skus) {
+function merchSkuLabels(skus) {
   const values = skus.map((sku) => sku.spec.split(" / "));
   if (values.length < 2 || values.some((parts) => parts.length !== values[0].length)) {
     return { common: "", options: skus.map((sku) => sku.spec) };
@@ -199,18 +199,18 @@ function renderBundleDetail(product) {
       <h3 class="option-title">套餐组成与规格</h3>
       <div class="bundle-options">
         ${choices.map(({ product: member, skus, quantity }) => {
-          const { common, options } = bundleSkuLabels(skus);
+          const { common, options } = merchSkuLabels(skus);
           const productId = escapeHtml(member.id);
           return `<div class="bundle-option">
             <img src="${member.thumb}" alt="" />
             <div class="bundle-option-content">
               <strong>${escapeHtml(member.name)}</strong>
               <small>每套 ${quantity} 件${common ? ` · ${escapeHtml(common)}` : ""}</small>
-              <div class="bundle-sku-list" role="group" aria-label="${escapeHtml(member.name)}规格">
+              <div class="merch-sku-list" role="group" aria-label="${escapeHtml(member.name)}规格">
                 ${skus.map((sku, index) => {
                   const available = isSellable(member, sku) && sku.stock >= quantity * selectedQty;
                   const skuId = escapeHtml(sku.id);
-                  return `<label class="bundle-sku">
+                  return `<label class="merch-sku-choice">
                     <input type="radio" id="bundle-sku-${productId}-${skuId}" name="bundle-sku-${productId}"
                       data-bundle-spec="${productId}" value="${skuId}" ${selectedBundleSpecs[member.id] === sku.id ? "checked" : ""}
                       aria-label="${escapeHtml(sku.spec)}${available ? "" : "，库存不足"}" ${available ? "" : "disabled"} />
@@ -321,25 +321,17 @@ function bindRecommendations() {
   });
 }
 
-function openMerchSkuDialog(product, { offer, current, onSave, choices = [], rows = [] } = {}) {
+function openMerchSkuDialog(product) {
   const dialog = $("#merchSkuDialog");
   const skuSelect = $("#merchSkuSelect");
   const quantity = $("#merchSkuQty");
   const skuOptions = product.skus.filter((sku) => isSellable(product, sku));
-  const replaceSelection = (line) => current
-    ? choices.map((item) => item === current ? line : item)
-    : [...choices, line];
   const getLine = () => ({ productId: product.id, skuId: skuSelect.value, qty: Number(quantity.value) });
   $("#merchSkuTitle").textContent = product.name;
-  $("#merchSkuHint").textContent = offer ? `每单前 ${offer.limit} 件享加购价，超出按正常售价。` : "";
-  $("#merchSkuHint").hidden = !offer;
   skuSelect.innerHTML = skuOptions.map((sku) => `<option value="${sku.id}">${escapeHtml(sku.spec)}</option>`).join("");
-  if (current && skuOptions.some((sku) => sku.id === current.skuId)) skuSelect.value = current.skuId;
-  quantity.value = current?.qty || 1;
+  quantity.value = 1;
   const error = $("#merchSkuError");
-  error.hidden = true;
   const confirm = $("#merchSkuConfirm");
-  confirm.textContent = offer ? (current ? "保存加购调整" : "加入本次订单") : "加入购物车";
   const renderPrice = () => {
     error.hidden = true;
     const line = getLine();
@@ -349,29 +341,20 @@ function openMerchSkuDialog(product, { offer, current, onSave, choices = [], row
       return;
     }
     const sku = getSku(product, line.skuId);
-    const preview = offer && pricedAddons(replaceSelection(line), new Map([[product.id, offer]]))
-      .find((_, index) => current ? index === choices.indexOf(current) : index === choices.length);
     const price = skuQuote(sku, StoreDiscounts.campaignFor(product, StoreDiscounts.read(), Date.now()));
-    $("#merchSkuPrice").textContent = preview
-      ? `${addonPriceDetails(preview)} · 小计 ${money(preview.total / 100)}`
-      : `小计 ${money(price.payable * line.qty / 100)}`;
+    $("#merchSkuPrice").textContent = `小计 ${money(price.payable * line.qty / 100)}`;
   };
   skuSelect.onchange = renderPrice;
   quantity.oninput = renderPrice;
   confirm.onclick = () => {
-    const line = getLine();
-    const next = replaceSelection(line);
-    const issue = offer
-      ? stockIssue([...rows, ...quoteCartLines(next)])
-      : saveCartLine(line, null, false);
+    const issue = saveCartLine(getLine(), null, false);
     if (issue) {
       error.hidden = false;
       error.textContent = issue;
       return;
     }
     dialog.close();
-    if (offer) onSave(next);
-    else showToast("搭配商品已加入购物车");
+    showToast("搭配商品已加入购物车");
   };
   renderPrice();
   dialog.showModal();
@@ -382,25 +365,32 @@ function saveCheckoutAddons(selections) {
   renderCheckout();
 }
 
-function showCheckoutAddonOffers(state = checkoutState(), message = "") {
+function showCheckoutAddonOffers(state = checkoutState(), { editIndex, message = "" } = {}) {
   const dialog = $("#checkoutAddonDialog");
   const { offers, selections } = state;
-  if (!offers.size) {
+  const current = selections[editIndex];
+  const visibleOffers = current ? [offers.get(current.productId)].filter(Boolean) : [...offers.values()];
+  if (!visibleOffers.length) {
     if (dialog.open) dialog.close();
     renderCheckout();
     showToast("本单暂无可加购商品");
     return;
   }
 
+  $("#checkoutAddonDialogTitle").textContent = current ? "修改加购" : "顺手加购";
+  $("#checkoutAddonSkip").textContent = current ? "取消" : "跳过加购";
   $("#checkoutAddonDialogHint").textContent = checkoutSaleType === "预售"
     ? presaleAddonNote + "。"
-    : "确认后直接加入本次订单。";
+    : current ? "保存后同步更新本次订单。" : "确认后直接加入本次订单。";
   const status = $("#checkoutAddonDialogStatus");
   status.textContent = message;
   status.hidden = !message;
   const cards = $("#checkoutAddonOfferCards");
-  cards.innerHTML = [...offers.values()].map(({ product, price, limit }) => {
-    const skus = product.skus.filter((sku) => isSellable(product, sku));
+  cards.innerHTML = visibleOffers.map(({ product, price, limit }) => {
+    const skus = product.skus;
+    const availableSkus = skus.filter((sku) => isSellable(product, sku));
+    const selectedSku = current?.skuId || (availableSkus.length === 1 ? availableSkus[0].id : "");
+    const { common, options } = merchSkuLabels(skus);
     return `<article class="checkout-addon-offer" data-addon-offer="${product.id}">
       <div class="checkout-addon-offer-image">
         <img src="${product.thumb}" alt="" />
@@ -411,16 +401,31 @@ function showCheckoutAddonOffers(state = checkoutState(), message = "") {
           <strong>${money(price / 100)}</strong><del data-offer-regular></del>
           <span>每单前 ${limit} 件享优惠</span>
         </div>
-        <div class="checkout-addon-offer-fields">
-          <label><span>规格</span><select data-offer-sku>
-            ${skus.length > 1 ? '<option value="">请选择规格</option>' : ""}
-            ${skus.map((sku) => `<option value="${sku.id}">${escapeHtml(sku.spec)}</option>`).join("")}
-          </select></label>
-          <label><span>数量</span><input data-offer-qty type="number" min="1" step="1" inputmode="numeric" value="1" /></label>
+        <div>
+          <span class="checkout-addon-field-title">规格${common ? ` · ${escapeHtml(common)}` : ""}</span>
+          <div class="merch-sku-list" role="group" aria-label="${escapeHtml(product.name)}规格">
+            ${skus.map((sku, index) => {
+              const available = isSellable(product, sku);
+              return `<label class="merch-sku-choice">
+                <input type="radio" name="offer-sku-${product.id}" data-offer-sku value="${sku.id}"
+                  aria-label="${escapeHtml(sku.spec)}${available ? "" : "，缺货"}"
+                  ${sku.id === selectedSku ? "checked" : ""} ${available ? "" : "disabled"} />
+                <span>${escapeHtml(options[index])}${available ? "" : "（缺货）"}</span>
+              </label>`;
+            }).join("")}
+          </div>
+        </div>
+        <div class="checkout-addon-quantity">
+          <span class="checkout-addon-field-title">数量</span>
+          <div class="stepper" role="group" aria-label="${escapeHtml(product.name)}数量">
+            <button type="button" data-offer-step="-1" aria-label="减少数量">−</button>
+            <span data-offer-qty aria-live="polite"></span>
+            <button type="button" data-offer-step="1" aria-label="增加数量">+</button>
+          </div>
         </div>
         <p class="checkout-addon-offer-total" data-offer-total aria-live="polite"></p>
         <p class="merch-error" data-offer-error role="status" hidden></p>
-        <button class="primary-action block" type="button" data-confirm-addon>加入本单</button>
+        <button class="primary-action block" type="button" data-confirm-addon>${current ? "保存调整" : "加入本单"}</button>
       </div>
     </article>`;
   }).join("");
@@ -428,41 +433,61 @@ function showCheckoutAddonOffers(state = checkoutState(), message = "") {
   cards.querySelectorAll("[data-addon-offer]").forEach((card) => {
     const productId = card.dataset.addonOffer;
     const offer = offers.get(productId);
-    const sku = card.querySelector("[data-offer-sku]");
     const qty = card.querySelector("[data-offer-qty]");
+    const decrease = card.querySelector('[data-offer-step="-1"]');
+    const increase = card.querySelector('[data-offer-step="1"]');
     const total = card.querySelector("[data-offer-total]");
     const regular = card.querySelector("[data-offer-regular]");
     const error = card.querySelector("[data-offer-error]");
     const confirm = card.querySelector("[data-confirm-addon]");
-    const getLine = () => ({ productId, skuId: sku.value, qty: Number(qty.value) });
+    const putLine = (list, line) => current
+      ? list.map((item, index) => index === editIndex ? line : item)
+      : [...list, line];
+    let quantity = current?.qty || 1;
+    const getLine = () => ({
+      productId, skuId: card.querySelector("[data-offer-sku]:checked")?.value, qty: quantity,
+    });
+    const skus = offer.product.skus.filter((sku) => isSellable(offer.product, sku));
+    const prices = skus.map((sku) => sku.price);
     let displayed;
     const preview = () => {
       const line = getLine();
-      const prices = offer.product.skus.filter((sku) => isSellable(offer.product, sku)).map((sku) => sku.price);
-      const regularPrice = line.skuId ? getSku(offer.product, line.skuId).price : Math.min(...prices);
-      regular.textContent = money(regularPrice) + (!line.skuId && Math.max(...prices) !== regularPrice ? " 起" : "");
-      confirm.disabled = !line.skuId || !Number.isInteger(line.qty) || line.qty < 1;
-      error.hidden = true;
+      const sku = skus.find((entry) => entry.id === line.skuId);
+      const regularPrice = sku?.price ?? Math.min(...prices);
+      regular.textContent = money(regularPrice) + (!sku && Math.max(...prices) !== regularPrice ? " 起" : "");
+      qty.textContent = quantity;
+      decrease.disabled = quantity <= 1;
+      increase.disabled = quantity >= (sku?.stock ?? Math.max(...skus.map((entry) => entry.stock)));
+      confirm.disabled = !sku || quantity > sku.stock;
+      error.textContent = line.skuId && confirm.disabled ? "此规格库存不足，请调整数量或规格。" : "";
+      error.hidden = !error.textContent;
       if (confirm.disabled) {
         displayed = null;
         total.textContent = "";
         return;
       }
-      displayed = pricedAddons([...selections, line], offers).at(-1);
+      displayed = pricedAddons(putLine(selections, line), offers).at(editIndex ?? -1);
       total.textContent = `${addonPriceDetails(displayed)} · 小计 ${money(displayed.total / 100)}`;
     };
-    sku.onchange = preview;
-    qty.oninput = preview;
+    card.onchange = preview;
+    decrease.onclick = () => {
+      quantity -= 1;
+      preview();
+    };
+    increase.onclick = () => {
+      quantity += 1;
+      preview();
+    };
     confirm.onclick = () => {
       const refreshed = checkoutState();
       const activeOffer = refreshed.offers.get(productId);
       const line = getLine();
-      const next = [...refreshed.selections, line];
-      const updated = pricedAddons(next, refreshed.offers).at(-1);
+      const next = putLine(refreshed.selections, line);
+      const updated = pricedAddons(next, refreshed.offers).at(editIndex ?? -1);
       if (!activeOffer || offer.groupId !== activeOffer.groupId || offer.price !== activeOffer.price ||
           offer.limit !== activeOffer.limit || displayed.total !== updated.total ||
           displayed.discounted !== updated.discounted || displayed.regular !== updated.regular) {
-        showCheckoutAddonOffers(refreshed, "加购优惠有变动，请重新确认。");
+        showCheckoutAddonOffers(refreshed, { editIndex, message: "加购优惠有变动，请重新确认。" });
         return;
       }
       const issue = stockIssue([...refreshed.rows, ...quoteCartLines(next)]);
@@ -474,13 +499,13 @@ function showCheckoutAddonOffers(state = checkoutState(), message = "") {
       dialog.close();
       saveCheckoutAddons(next);
       $("#checkoutItems").scrollIntoView({ block: "start" });
-      showToast("配件已加入本单");
+      showToast(current ? "已更新加购配件" : "配件已加入本单");
     };
     preview();
   });
 
   const nav = $("#checkoutAddonOfferNav");
-  nav.hidden = offers.size < 2;
+  nav.hidden = visibleOffers.length < 2;
   nav.querySelectorAll("[data-addon-slide]").forEach((button) => {
     button.onclick = () => cards.scrollBy({ left: Number(button.dataset.addonSlide) * cards.clientWidth });
   });
@@ -488,7 +513,7 @@ function showCheckoutAddonOffers(state = checkoutState(), message = "") {
   cards.scrollTo({ left: 0, behavior: "instant" });
 }
 
-function renderCheckoutAddons({ offers, selections, addons, rows }) {
+function renderCheckoutAddons({ offers, selections, addons }) {
   const host = $("#checkoutAddons");
   host.innerHTML = offers.size ? `<div class="checkout-addon-entry">
     <span id="checkoutAddonTitle">结算加购</span>
@@ -516,9 +541,7 @@ function renderCheckoutAddons({ offers, selections, addons, rows }) {
       </span>
     </div>`).join("")}`);
   items.querySelectorAll("[data-edit-addon]").forEach((button) => button.addEventListener("click", () => {
-    const current = selections[Number(button.dataset.editAddon)];
-    const offer = offers.get(current.productId);
-    openMerchSkuDialog(offer.product, { offer, current, choices: selections, rows, onSave: saveCheckoutAddons });
+    showCheckoutAddonOffers(checkoutState(), { editIndex: Number(button.dataset.editAddon) });
   }));
   items.querySelectorAll("[data-remove-addon]").forEach((button) => button.addEventListener("click", () => {
     saveCheckoutAddons(selections.filter((_, index) => index !== Number(button.dataset.removeAddon)));
