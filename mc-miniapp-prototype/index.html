@@ -433,8 +433,18 @@
     <form method="dialog">
       <button class="close-btn" value="cancel" aria-label="关闭">×</button>
       <h3 id="merchSkuTitle"></h3>
-      <label><span>规格</span><select id="merchSkuSelect"></select></label>
-      <label><span>数量</span><input id="merchSkuQty" type="number" inputmode="numeric" min="1" step="1" value="1" /></label>
+      <div>
+        <span id="merchSkuLabel" class="merch-picker-field-title">规格</span>
+        <div id="merchSkuOptions" class="merch-sku-list" role="group" aria-labelledby="merchSkuLabel"></div>
+      </div>
+      <div class="merch-picker-quantity">
+        <span id="merchQtyLabel" class="merch-picker-field-title">数量</span>
+        <div class="stepper" role="group" aria-labelledby="merchQtyLabel">
+          <button id="merchQtyMinus" type="button" aria-label="减少数量">−</button>
+          <span id="merchSkuQty" aria-live="polite">1</span>
+          <button id="merchQtyPlus" type="button" aria-label="增加数量">+</button>
+        </div>
+      </div>
       <p id="merchSkuPrice" class="merch-price-preview" aria-live="polite"></p>
       <p id="merchSkuError" class="merch-error" role="status" hidden></p>
       <button id="merchSkuConfirm" class="primary-action block" type="button">加入购物车</button>

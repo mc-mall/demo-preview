@@ -328,31 +328,58 @@ function bindRecommendations() {
 
 function openMerchSkuDialog(product) {
   const dialog = $("#merchSkuDialog");
-  const skuSelect = $("#merchSkuSelect");
-  const quantity = $("#merchSkuQty");
-  const skuOptions = product.skus.filter((sku) => isSellable(product, sku));
-  const getLine = () => ({ productId: product.id, skuId: skuSelect.value, qty: Number(quantity.value) });
+  const skuOptions = $("#merchSkuOptions");
+  const decrease = $("#merchQtyMinus");
+  const increase = $("#merchQtyPlus");
+  const { common, options } = merchSkuLabels(product.skus);
+  const defaultSku = product.skus.find((sku) => isSellable(product, sku));
   $("#merchSkuTitle").textContent = product.name;
-  skuSelect.innerHTML = skuOptions.map((sku) => `<option value="${sku.id}">${escapeHtml(sku.spec)}</option>`).join("");
-  quantity.value = 1;
+  $("#merchSkuLabel").textContent = common ? `规格 · ${common}` : "规格";
+  skuOptions.innerHTML = product.skus.map((sku, index) => {
+    const available = isSellable(product, sku);
+    return `<label class="merch-sku-choice">
+      <input type="radio" name="merch-sku" value="${sku.id}"
+        aria-label="${escapeHtml(sku.spec)}${available ? "" : "，缺货"}"
+        ${sku.id === defaultSku?.id ? "checked" : ""} ${available ? "" : "disabled"} />
+      <span>${escapeHtml(options[index])}${available ? "" : "（缺货）"}</span>
+    </label>`;
+  }).join("");
+
+  let quantity = 1;
+  const getSkuChoice = () => {
+    const selected = skuOptions.querySelector("input:checked")?.value;
+    return product.skus.find((sku) => sku.id === selected);
+  };
   const error = $("#merchSkuError");
+  const total = $("#merchSkuPrice");
   const confirm = $("#merchSkuConfirm");
   const renderPrice = () => {
-    error.hidden = true;
-    const line = getLine();
-    confirm.disabled = !line.skuId || !Number.isInteger(line.qty) || line.qty < 1;
+    const sku = getSkuChoice();
+    const stock = isSellable(product, sku) ? sku.stock : 0;
+    $("#merchSkuQty").textContent = quantity;
+    decrease.disabled = quantity <= 1;
+    increase.disabled = quantity >= stock;
+    confirm.disabled = quantity > stock;
+    error.textContent = confirm.disabled ? "此规格库存不足，请调整数量或规格。" : "";
+    error.hidden = !error.textContent;
     if (confirm.disabled) {
-      $("#merchSkuPrice").textContent = "";
+      total.textContent = "";
       return;
     }
-    const sku = getSku(product, line.skuId);
     const price = skuQuote(sku, StoreDiscounts.campaignFor(product, StoreDiscounts.read(), Date.now()));
-    $("#merchSkuPrice").textContent = `小计 ${money(price.payable * line.qty / 100)}`;
+    total.textContent = `小计 ${money(price.payable * quantity / 100)}`;
   };
-  skuSelect.onchange = renderPrice;
-  quantity.oninput = renderPrice;
+  skuOptions.onchange = renderPrice;
+  decrease.onclick = () => {
+    quantity -= 1;
+    renderPrice();
+  };
+  increase.onclick = () => {
+    quantity += 1;
+    renderPrice();
+  };
   confirm.onclick = () => {
-    const issue = saveCartLine(getLine(), null, false);
+    const issue = saveCartLine({ productId: product.id, skuId: getSkuChoice().id, qty: quantity }, null, false);
     if (issue) {
       error.hidden = false;
       error.textContent = issue;

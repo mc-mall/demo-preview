@@ -5715,6 +5715,24 @@ body {
 .merch-summary-end .small-action { padding: 4px 6px; }
 .merch-note { margin: 8px 0; color: #355c86; font-size: 12px; line-height: 1.5; }
 .merch-error, #merchSkuDialog .merch-error { color: #b72c33; margin: 8px 0; font-size: 12px; line-height: 1.5; }
+.merch-picker-field-title { color: var(--muted); font-size: 13px; }
+#merchSkuOptions .merch-sku-choice { display: inline-flex; margin: 0; }
+#merchSkuOptions .merch-sku-choice input { padding: 0; }
+#merchSkuOptions .merch-sku-choice > span {
+  display: grid;
+  margin: 0;
+  font-weight: 400;
+}
+#merchSkuOptions .merch-sku-choice input:checked + span { font-weight: 600; }
+.merch-picker-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.merch-picker-quantity .stepper button:focus-visible { outline-offset: -2px; }
+.merch-picker-quantity .stepper button:disabled { opacity: 0.45; cursor: not-allowed; }
 #merchSkuDialog .merch-price-preview { color: var(--danger); margin: 10px 0; font-size: 13px; }
 .merch-error[hidden], #homeBundleSection[hidden] { display: none; }
 
