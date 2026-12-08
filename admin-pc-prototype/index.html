@@ -6,6 +6,7 @@
     <title>MC 门店收银管理系统原型</title>
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./merchandising.css" />
+    <link rel="stylesheet" href="./topic-packages.css" />
   </head>
   <body>
     <main id="loginView" class="login-view">
@@ -69,6 +70,7 @@
             <button class="nav-label" type="button" aria-expanded="false"><span>◇</span>营销中心<b>⌄</b></button>
             <button class="nav-item sub-item" data-page="discounts">折扣活动</button>
             <button class="nav-item sub-item" data-page="checkoutAddons" hidden>结算加购</button>
+            <button class="nav-item sub-item" data-page="topicPackages" hidden>专题套餐</button>
           </div>
           <div class="nav-group collapsed" data-nav-group>
             <button class="nav-label" type="button" aria-expanded="false"><span>≡</span>订单中心<b>⌄</b></button>
@@ -329,6 +331,35 @@
         <section id="bundlesPage" class="page-panel hidden" data-merch-page="bundles" aria-label="固定套餐"></section>
         <section id="recommendationsPage" class="page-panel hidden" data-merch-page="recommendations" aria-label="关联推荐"></section>
         <section id="checkoutAddonsPage" class="page-panel hidden" data-merch-page="checkoutAddons" aria-label="结算加购"></section>
+
+        <section id="topicPackagesPage" class="page-panel hidden" aria-labelledby="topicPageTitle">
+          <section class="content-panel">
+            <div class="panel-head">
+              <div>
+                <h3 id="topicPageTitle">专题套餐</h3>
+                <p class="form-hint">为学校新生和企业员工配置选购清单，发布后生成专题链接。</p>
+              </div>
+              <button id="topicNew" class="primary-btn compact" type="button">新建专题</button>
+            </div>
+            <div class="filter-row topic-filters">
+              <label class="search-box"><span aria-hidden="true">⌕</span><input id="topicSearch" type="search" placeholder="搜索专题名称或单位" aria-label="搜索专题名称或单位" /></label>
+              <select id="topicTypeFilter" aria-label="筛选专题类型">
+                <option value="">全部类型</option><option value="学校">学校入学</option><option value="企业">企业补购</option>
+              </select>
+              <select id="topicStatusFilter" aria-label="筛选专题状态">
+                <option value="">全部状态</option><option value="draft">草稿</option><option value="published">已发布</option><option value="stopped">已停用</option>
+              </select>
+            </div>
+            <div id="topicListMessage" class="topic-message" role="status" hidden></div>
+            <div class="table-wrap">
+              <table class="topic-table">
+                <thead><tr><th scope="col">专题名称</th><th scope="col">关联单位</th><th scope="col">商品配置</th><th scope="col">状态</th><th scope="col">更新时间（澳门）</th><th scope="col">操作</th></tr></thead>
+                <tbody id="topicRows"></tbody>
+              </table>
+            </div>
+            <div id="topicPagination" class="pagination-bar"></div>
+          </section>
+        </section>
 
         <section id="ordersPage" class="page-panel hidden">
           <div class="order-layout">
@@ -1667,9 +1698,86 @@
       </form>
     </dialog>
 
+    <dialog id="topicEditor" class="manage-dialog topic-editor" aria-labelledby="topicEditorTitle">
+      <div class="dialog-head">
+        <h3 id="topicEditorTitle"></h3>
+        <button class="icon-btn" type="button" data-topic-close aria-label="关闭">×</button>
+      </div>
+      <ol id="topicSteps" class="topic-steps" aria-label="专题配置进度">
+        <li><span>1</span>专题信息</li>
+        <li><span>2</span>添加商品</li>
+        <li><span>3</span>绑定单位并发布</li>
+      </ol>
+      <form id="topicForm" class="dialog-form" novalidate>
+        <div id="topicEditorBody" class="topic-editor-body"></div>
+        <div class="topic-editor-footer">
+          <p id="topicError" class="topic-error" role="alert"></p>
+          <div class="dialog-actions">
+            <button class="ghost-btn" type="button" data-topic-close>取消</button>
+            <button id="topicSaveDraft" class="ghost-btn" type="button">保存草稿</button>
+            <button id="topicBack" class="ghost-btn" type="button">上一步</button>
+            <button id="topicNext" class="primary-btn compact" type="submit">下一步</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="topicPicker" class="manage-dialog topic-picker" aria-labelledby="topicPickerTitle">
+      <div class="dialog-head">
+        <h3 id="topicPickerTitle">添加本店商品</h3>
+        <button class="icon-btn" type="button" data-topic-close aria-label="关闭">×</button>
+      </div>
+      <div class="filter-row topic-filters">
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="topicProductSearch" type="search" placeholder="搜索商品名称、SPU 或 SKU" aria-label="搜索本店商品" /></label>
+        <select id="topicProductCategory" aria-label="筛选商品类目"></select>
+      </div>
+      <div class="table-wrap topic-picker-table">
+        <table>
+          <thead><tr><th scope="col">选择</th><th scope="col">商品</th><th scope="col">类目</th><th scope="col">规格</th><th scope="col">商城售价</th></tr></thead>
+          <tbody id="topicProductRows"></tbody>
+        </table>
+      </div>
+      <div id="topicProductPagination" class="pagination-bar"></div>
+      <div class="dialog-actions topic-picker-footer">
+        <span id="topicPickedCount" class="form-hint" role="status"></span>
+        <button class="ghost-btn" type="button" data-topic-close>取消</button>
+        <button id="topicAddProducts" class="primary-btn compact" type="button">添加到专题</button>
+      </div>
+    </dialog>
+
+    <dialog id="topicPreview" class="manage-dialog topic-preview-dialog" aria-labelledby="topicPreviewTitle">
+      <div class="dialog-head">
+        <h3 id="topicPreviewTitle">专题页预览</h3>
+        <button class="icon-btn" type="button" data-topic-close aria-label="关闭">×</button>
+      </div>
+      <div id="topicPreviewBody" class="topic-preview-body"></div>
+      <div id="topicPreviewLink" class="topic-preview-link" hidden>
+        <label for="topicUrl">专题页链接</label>
+        <div>
+          <input id="topicUrl" type="url" readonly />
+          <button id="topicCopyLink" class="ghost-btn" type="button">复制链接</button>
+          <a id="topicOpenLink" class="ghost-btn topic-link-button" target="_blank" rel="noopener">打开链接</a>
+        </div>
+        <p id="topicLinkStatus" class="form-hint" role="status">原型链接使用当前浏览器的演示数据。</p>
+      </div>
+    </dialog>
+
+    <dialog id="topicStopDialog" class="manage-dialog" aria-labelledby="topicStopTitle">
+      <form method="dialog" class="dialog-form">
+        <div class="dialog-head"><h3 id="topicStopTitle">停用专题</h3></div>
+        <p id="topicStopMessage"></p>
+        <div class="dialog-actions">
+          <button class="ghost-btn" type="submit" value="cancel" autofocus>取消</button>
+          <button class="primary-btn compact danger-btn" type="submit" value="confirm">确认停用</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="../shared/store-discounts.js"></script>
     <script src="./app.js"></script>
     <script src="./discounts.js"></script>
     <script src="./merchandising.js"></script>
+    <script src="./topic-package-preview.js"></script>
+    <script src="./topic-packages.js"></script>
   </body>
 </html>

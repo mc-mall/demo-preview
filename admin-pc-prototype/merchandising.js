@@ -83,8 +83,9 @@ function canUseMerchandising(type, action = "view") {
 function updateMerchandisingAccess() {
   updateDiscountAccess();
   const canSeeAddons = canUseMerchandising("checkoutAddons");
+  const canSeeTopics = updateTopicAccess();
   document.querySelector('[data-page="discounts"]').hidden = !canUseDiscounts();
-  document.querySelector("#discountNav").classList.toggle("hidden", !canUseDiscounts() && !canSeeAddons);
+  document.querySelector("#discountNav").classList.toggle("hidden", !canUseDiscounts() && !canSeeAddons && !canSeeTopics);
   for (const type of Object.keys(merchandisingSections)) {
     const canView = canUseMerchandising(type);
     document.querySelector(`[data-page="${type}"]`).hidden = !canView;
