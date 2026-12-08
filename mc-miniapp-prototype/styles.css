@@ -5489,7 +5489,74 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.merch-recommendations h3 { margin: 0 0 6px; }
+.merch-recommendations h3 { margin: 0 0 10px; }
+.merch-recommendation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.merch-recommendation-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.merch-recommendation-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 5px;
+  background: var(--soft);
+}
+.merch-recommendation-name {
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.merch-recommendation-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 3px;
+}
+.merch-recommendation-footer .list-prices { gap: 2px; padding-left: 2px; }
+.merch-recommendation-footer .list-prices b {
+  font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.merch-recommendation-footer .list-prices del { font-size: 10px; line-height: 1.25; }
+.merch-recommendation-cart {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--brand);
+}
+.merch-recommendation-cart:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.merch-recommendation-cart svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .merch-product-list { display: grid; }
 .merch-product {
   display: grid;

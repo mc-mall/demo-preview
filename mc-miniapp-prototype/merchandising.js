@@ -13,7 +13,7 @@ const demoMerchandising = [
   },
   {
     id: "recommendation-summer", type: "recommendations",
-    items: ["spu-sjs-shirt", "spu-sjs-shorts", "spu-uniform-socks"].map((productId) => ({ productId })),
+    items: ["spu-sjs-shirt", "spu-sjs-shorts", "spu-uniform-socks", "spu-uniform-belt"].map((productId) => ({ productId })),
   },
   {
     id: "add-on-uniform", type: "checkoutAddons", name: "结算配件加购",
@@ -259,11 +259,17 @@ function renderRecommendations(product) {
   const now = Date.now();
   return `<article class="detail-card merch-recommendations">
     <h3>搭配推荐</h3>
-    <div class="merch-product-list">
-      ${choices.map((item) => `<div class="merch-product">
+    <div class="merch-recommendation-grid">
+      ${choices.map((item) => `<div class="merch-recommendation-card">
         <img src="${item.thumb}" alt="" />
-        <span><strong>${escapeHtml(item.name)}</strong>${renderListingPrice(listingQuote(item, campaigns, now))}</span>
-        <button class="small-action" type="button" data-recommend="${item.id}">选规格</button>
+        <strong class="merch-recommendation-name">${escapeHtml(item.name)}</strong>
+        <div class="merch-recommendation-footer">
+          ${renderListingPrice(listingQuote(item, campaigns, now))}
+          <button class="merch-recommendation-cart" type="button" data-recommend="${item.id}"
+            aria-label="选购${escapeHtml(item.name)}" aria-haspopup="dialog" aria-controls="merchSkuDialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l1.8 10.1a2 2 0 0 0 1.7 1.7h7.9a2 2 0 0 0 1.9-1.4L21 7H6.1M9 20h.01M17 20h.01"/></svg>
+          </button>
+        </div>
       </div>`).join("")}
     </div>
   </article>`;
