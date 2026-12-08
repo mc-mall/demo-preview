@@ -326,7 +326,7 @@ function bindRecommendations() {
   });
 }
 
-function openMerchSkuDialog(product) {
+function openMerchSkuDialog(product, { suggestedQuantity = 1, successMessage = "搭配商品已加入购物车" } = {}) {
   const dialog = $("#merchSkuDialog");
   const skuOptions = $("#merchSkuOptions");
   const decrease = $("#merchQtyMinus");
@@ -345,7 +345,7 @@ function openMerchSkuDialog(product) {
     </label>`;
   }).join("");
 
-  let quantity = 1;
+  let quantity = Math.min(suggestedQuantity, defaultSku?.stock || 1);
   const getSkuChoice = () => {
     const selected = skuOptions.querySelector("input:checked")?.value;
     return product.skus.find((sku) => sku.id === selected);
@@ -386,7 +386,7 @@ function openMerchSkuDialog(product) {
       return;
     }
     dialog.close();
-    showToast("搭配商品已加入购物车");
+    showToast(successMessage);
   };
   renderPrice();
   dialog.showModal();

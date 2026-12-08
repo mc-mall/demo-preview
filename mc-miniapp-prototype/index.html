@@ -77,6 +77,11 @@
         <div id="unitStrip" class="unit-strip"></div>
       </section>
 
+      <section id="homeTopicSection" class="section-block" aria-labelledby="homeTopicTitle" hidden>
+        <div class="section-head"><h3 id="homeTopicTitle">专题活动</h3></div>
+        <div id="homeTopics" class="home-topics"></div>
+      </section>
+
       <section id="homeBundleSection" class="section-block home-bundle-section" aria-labelledby="homeBundleTitle">
         <div class="section-head">
           <h3 id="homeBundleTitle">校服套餐</h3>
@@ -106,6 +111,10 @@
         <button type="button" data-go="customView">提交咨询</button>
       </section>
 
+    </section>
+
+    <section id="topicView" class="view" data-title="专题详情" data-kicker="MC Mall">
+      <div id="topicContent"></div>
     </section>
 
     <section id="schoolView" class="view" data-title="学校专区" data-kicker="School">
@@ -454,6 +463,7 @@
   <div id="toast" class="toast" role="status"></div>
   <script src="../shared/store-discounts.js"></script>
   <script src="./merchandising.js"></script>
+  <script src="./topic-activities.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

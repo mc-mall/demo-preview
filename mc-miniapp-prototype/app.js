@@ -198,6 +198,8 @@ const products = [
   },
 ];
 
+const topicProducts = topicCatalogProducts();
+
 let orders = [
   {
     id: "ORD20260630018",
@@ -310,6 +312,7 @@ let unitProductPriceAsc = true;
 
 const viewIds = [
   "homeView",
+  "topicView",
   "schoolView",
   "productListView",
   "categoryView",
@@ -344,11 +347,13 @@ function money(value) {
 }
 
 function getUnit(id) {
-  return units.find((unit) => unit.id === id) || units[0];
+  return units.find((unit) => unit.id === id) || topicDemoUnits.find((unit) => unit.id === id) || units[0];
 }
 
 function getProduct(id) {
-  return products.find((product) => product.id === id) || bundleProducts().find((bundle) => bundle.id === id);
+  return products.find((product) => product.id === id) ||
+    topicProducts.find((product) => product.id === id) ||
+    bundleProducts().find((bundle) => bundle.id === id);
 }
 
 function getSku(product, skuId) {
@@ -418,6 +423,7 @@ function navigate(viewId, options = {}) {
 function renderCurrentView() {
   renderCartBadge();
   if (activeView === "homeView") renderHome();
+  if (activeView === "topicView") renderTopicActivity();
   if (activeView === "schoolView") renderSchools();
   if (activeView === "productListView") renderUnitProductList();
   if (activeView === "categoryView") renderCategory();
@@ -460,6 +466,7 @@ function renderHome() {
   `).join("");
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
+  renderHomeTopics();
   const bundles = bundleProducts();
   $("#homeBundleSection").hidden = !bundles.length;
   $("#homeBundles").innerHTML = bundles.map(homeBundleCard).join("");
@@ -527,6 +534,9 @@ function syncBrowseRoute() {
     params.set("product", selectedProductId);
     params.set("back", detailSourceView);
   }
+  if (activeView === "topicView" || (activeView === "detailView" && detailSourceView === "topicView")) {
+    writeTopicRoute(params);
+  }
   params.set("directory", directoryMode);
   const hash = `#${params}`;
   if (location.hash !== hash) history.pushState(null, "", hash);
@@ -544,8 +554,11 @@ function restoreBrowseRoute() {
   unitProductPriceAsc = params.get("order") !== "desc";
   productListSourceView = ["homeView", "schoolView", "categoryView"].includes(params.get("source")) ? params.get("source") : "schoolView";
   listKind = ["bundles", "single"].includes(params.get("kind")) ? params.get("kind") : "all";
+  if (view === "topicView" || (view === "detailView" && params.get("back") === "topicView")) {
+    readTopicRoute(params);
+  }
   if (view === "detailView") {
-    const source = ["homeView", "productListView", "cartView"].includes(params.get("back")) ? params.get("back") : "productListView";
+    const source = ["homeView", "productListView", "cartView", "topicView"].includes(params.get("back")) ? params.get("back") : "productListView";
     openProductDetail(getProduct(params.get("product")) || products[0], { fromRoute: true, backTo: source });
     return;
   }
@@ -1592,11 +1605,12 @@ function refreshDiscountSurface() {
   if (Number.isFinite(boundary)) {
     discountRefreshTimer = setTimeout(refreshDiscountSurface, Math.min(boundary - now, 2_147_483_647));
   }
-  if (["homeView", "productListView", "detailView", "cartView"].includes(activeView)) renderCurrentView();
+  if (["homeView", "topicView", "productListView", "detailView", "cartView"].includes(activeView)) renderCurrentView();
 }
 
 window.addEventListener("storage", (event) => {
   if ([StoreDiscounts.storageKey, merchandisingStorageKey].includes(event.key)) refreshDiscountSurface();
+  if ((event.key === topicStorageKey || event.key === null) && ["homeView", "topicView"].includes(activeView)) renderCurrentView();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshDiscountSurface();
