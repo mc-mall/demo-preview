@@ -142,13 +142,14 @@ function renderTopicActivity() {
   }
 
   const school = topic.type === "学校";
-  const audiences = { all: "全部", male: school ? "男生清单" : "男款", female: school ? "女生清单" : "女款" };
+  if (school && topicAudience === "all") topicAudience = "male";
+  const audiences = school
+    ? { male: "男生清单", female: "女生清单" }
+    : { all: "全部", male: "男款", female: "女款" };
   const filtered = topic.items.filter((item) => topicAudience === "all" || !item.audience || item.audience === "all" || item.audience === topicAudience);
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
-  const bundles = school && topicAudience === "all"
-    ? bundleProducts().filter((product) => product.unitIds.includes(record.unitId)) : [];
-  const order = school && filtered.length ? renderTopicOrder(filtered, audiences, campaigns, now) : "";
+  const order = school && filtered.length ? renderTopicOrder(filtered, campaigns, now) : "";
 
   container.innerHTML = `
     <header class="${school ? "topic-order-title" : "topic-hero"}">
@@ -158,7 +159,7 @@ function renderTopicActivity() {
         ${topic.description ? `<p>${escapeHtml(topic.description)}</p>` : ""}
       </div>
     </header>
-    ${topic.items.some((item) => item.audience === "male" || item.audience === "female") ? `
+    ${school || topic.items.some((item) => item.audience === "male" || item.audience === "female") ? `
       <div class="topic-audiences" role="group" aria-label="适用清单">
         ${Object.entries(audiences).map(([value, label]) => `
           <button type="button" data-topic-audience="${value}" aria-pressed="${String(topicAudience === value)}">${label}</button>`).join("")}
@@ -169,7 +170,6 @@ function renderTopicActivity() {
       <div>${filtered.map((item) => topicItemMarkup(item, audiences, campaigns, now)).join("")}</div>
     </section>` : ""}
     ${filtered.length ? "" : '<div class="empty-state">这个清单暂无商品。</div>'}
-    ${bundles.length ? `<section class="topic-group topic-bundles"><h3>本校固定套餐</h3><div class="home-bundles">${bundles.map(homeBundleCard).join("")}</div></section>` : ""}
   `;
 
   container.querySelectorAll("[data-topic-audience]").forEach((button) => button.addEventListener("click", () => {
@@ -189,7 +189,7 @@ function renderTopicActivity() {
   }));
 }
 
-function renderTopicOrder(items, audiences, campaigns, now) {
+function renderTopicOrder(items, campaigns, now) {
   const draft = topicOrderDrafts.get(activeTopicId);
   const table = (title, rows) => rows.length ? `
     <table class="topic-order-table">
@@ -200,7 +200,7 @@ function renderTopicOrder(items, audiences, campaigns, now) {
         <th scope="col">商品</th><th scope="col">单价<span>MOP</span></th><th scope="col">建议<br>数量</th>
         <th scope="col">尺码</th><th scope="col">数量</th>
       </tr></thead>
-      <tbody>${rows.map((item) => topicOrderRow(item, audiences, campaigns, now, draft?.get(item.productId))).join("")}</tbody>
+      <tbody>${rows.map((item) => topicOrderRow(item, campaigns, now, draft?.get(item.productId))).join("")}</tbody>
     </table>` : "";
 
   return `
@@ -217,13 +217,12 @@ function renderTopicOrder(items, audiences, campaigns, now) {
     </form>`;
 }
 
-function topicOrderRow(item, audiences, campaigns, now, selection) {
+function topicOrderRow(item, campaigns, now, selection) {
   const product = getProduct(item.productId);
   const skus = product && !product.bundle ? product.skus : [];
   const available = skus.some((sku) => isSellable(product, sku));
   const name = product?.name || item.name || "商品暂不可用";
   const suggested = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
-  const audience = topicAudience === "all" ? audiences[item.audience] : "";
   const quote = available && listingQuote(product, campaigns, now);
   const { options } = merchSkuLabels(skus);
   const skuId = selection?.skuId ?? (available && skus.length === 1 ? skus[0].id : "");
@@ -234,7 +233,6 @@ function topicOrderRow(item, audiences, campaigns, now, selection) {
         ${product ? `<img src="${escapeHtml(product.thumb)}" loading="lazy" alt="" />` : ""}
         <div>
           ${product ? `<button class="topic-item-name" type="button" data-product="${escapeHtml(product.id)}">${escapeHtml(name)}</button>` : escapeHtml(name)}
-          ${audience && item.audience !== "all" ? `<small>${audience}</small>` : ""}
           ${product?.status === "预售" ? `<small>预售${product.eta ? ` · ${escapeHtml(product.eta)}` : ""}</small>` : ""}
         </div>
       </div>

@@ -5860,7 +5860,6 @@ body {
 .topic-item-purchase { justify-content: space-between; }
 .topic-item-purchase .list-prices { margin: 0; }
 .topic-buy { margin-left: auto; }
-.topic-bundles h3 { margin-bottom: 10px; }
 .topic-empty { display: grid; justify-items: center; gap: 10px; }
 
 /* 校服专题订购表 */
@@ -5890,7 +5889,7 @@ body {
 
 .topic-order-title + .topic-audiences {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
   padding: 4px;
   border-radius: 10px;
