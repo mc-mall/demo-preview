@@ -29,6 +29,7 @@ const units = [
   { id: "unit-ho-kong", type: "学校", code: "HOKONG", name: "濠江中学", contact: "校服组", logo: makeThumb("#f6ffed", "#1769A8", "濠江") },
   { id: "unit-macau-youth", type: "球队", code: "TEAM-MY", name: "澳门青少年球队", contact: "球队领队", logo: makeThumb("#f0f5ff", "#1d39c4", "球队") },
   { id: "unit-mc-retail", type: "企业", code: "MC-RETAIL", name: "MC 自营零售", contact: "运营组", logo: makeThumb("#e6f4ff", "#1769A8", "MC") },
+  { id: "unit-boc", type: "企业", code: "BOC", name: "中银", contact: "员工工衣管理", logo: makeThumb("#e6f4ff", "#1769A8", "中银") },
 ];
 
 let products = [
@@ -132,6 +133,30 @@ let products = [
     skus: [{ id: "sku-belt-free", code: "SKU-ACC-BELT-FREE", spec: "黑色 / 均码", price: 59, stock: 48, warning: 8, saleable: true }],
   },
 ];
+
+// Store catalog fixtures for school and enterprise topic packages.
+const topicDemoProducts = [
+  { code: "SJS-SKIRT", name: "圣若瑟夏季校服裙", label: "校服裙", unit: "unit-sjs", category: "cat-school-summer", price: 198, specs: ["130", "140", "150"] },
+  { code: "SJS-PE", name: "圣若瑟运动短袖", label: "运动服", unit: "unit-sjs", category: "cat-school-summer", price: 148, specs: ["130", "140", "150"] },
+  { code: "SJS-SHOES", name: "黑色学生皮鞋", label: "皮鞋", unit: "unit-sjs", category: "cat-school-accessories", price: 248, specs: ["32", "33", "34"] },
+  { code: "SJS-BAG", name: "圣若瑟学生书包", label: "书包", unit: "unit-sjs", category: "cat-school-accessories", price: 238, specs: ["藏青 / 标准款"] },
+  { code: "SJS-HAT", name: "圣若瑟遮阳帽", label: "帽子", unit: "unit-sjs", category: "cat-school-accessories", price: 68, specs: ["均码"] },
+  { code: "BOC-SHIRT-M", name: "中银男款长袖工衣衬衫", label: "衬衫", unit: "unit-boc", category: "cat-original-shirt", price: 168, specs: ["M", "L", "XL"] },
+  { code: "BOC-SHIRT-F", name: "中银女款长袖工衣衬衫", label: "衬衫", unit: "unit-boc", category: "cat-original-shirt", price: 168, specs: ["S", "M", "L"] },
+  { code: "BOC-TROUSERS", name: "中银通用工衣长裤", label: "长裤", unit: "unit-boc", category: "cat-original-tshirt", price: 198, specs: ["S", "M", "L"] },
+];
+for (const item of topicDemoProducts) {
+  const id = "spu-topic-" + item.code.toLowerCase();
+  products.push({
+    id, spuCode: "SPU-" + item.code, name: item.name,
+    thumb: makeThumb("#e6f4ff", "#1769A8", item.label),
+    unitIds: [item.unit], categoryId: item.category, status: "上架",
+    skus: item.specs.map((spec, index) => ({
+      id: `${id}-${index + 1}`, code: `SKU-${item.code}-${index + 1}`,
+      spec, price: item.price, stock: 30, warning: 5, saleable: true,
+    })),
+  });
+}
 
 // Additional fixtures for the bulk discount picker.
 const discountDemoGroups = [
@@ -465,6 +490,7 @@ const permissionCatalog = [
     group: "营销中心",
     pages: [
       merchandisingPermissions("checkoutAddons", "结算加购"),
+      merchandisingPermissions("topicPackages", "专题套餐"),
       { id: "discounts", name: "折扣活动", apis: [{ id: "discount_view", name: "查看活动" }, { id: "discount_edit", name: "保存草稿" }, { id: "discount_publish", name: "发布活动" }, { id: "discount_end", name: "结束活动" }] },
     ],
   },
@@ -858,6 +884,8 @@ const pagination = {
   bundles: { page: 1, pageSize: 15 },
   recommendations: { page: 1, pageSize: 15 },
   checkoutAddons: { page: 1, pageSize: 15 },
+  topicPackages: { page: 1, pageSize: 15 },
+  topicProducts: { page: 1, pageSize: 15 },
   discountProducts: { page: 1, pageSize: 15 },
   discountPreview: { page: 1, pageSize: 15 },
   orders: { page: 1, pageSize: 15 },
@@ -993,6 +1021,7 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
   button.addEventListener("click", () => {
     const page = button.dataset.page;
     if (page === "discounts" && !canUseDiscounts()) return;
+    if (page === "topicPackages" && !canUseMerchandising(page)) return;
     if (merchandisingSections[page] && !canUseMerchandising(page)) return;
     document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
     button.classList.add("active");
@@ -1006,6 +1035,7 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
       bundles: "商品中心 / 固定套餐",
       recommendations: "商品中心 / 关联推荐",
       checkoutAddons: "营销中心 / 结算加购",
+      topicPackages: "营销中心 / 专题套餐",
       orders: "订单中心 / 现货订单",
       presaleOrders: "订单中心 / 预售订单",
       afterSales: "订单中心 / 售后订单",
@@ -1020,6 +1050,7 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
     productsPage.classList.toggle("hidden", page !== "products");
     inventoryAlertsPage.classList.toggle("hidden", page !== "inventoryAlerts");
     discountsPage.classList.toggle("hidden", page !== "discounts");
+    document.querySelector("#topicPackagesPage").classList.toggle("hidden", page !== "topicPackages");
     for (const key of Object.keys(merchandisingSections)) {
       document.querySelector(`[data-merch-page="${key}"]`).classList.toggle("hidden", key !== page);
     }
@@ -1036,6 +1067,7 @@ document.querySelectorAll(".nav-item[data-page]").forEach((button) => {
     if (page === "dashboard") requestAnimationFrame(drawSalesChart);
     if (page === "inventoryAlerts") renderInventoryAlerts();
     if (page === "discounts") renderDiscounts();
+    if (page === "topicPackages") renderTopicPackages();
     if (page === "orders") renderOrders();
     if (page === "presaleOrders") renderPresaleOrders();
     if (page === "afterSales") renderAfterSales();
@@ -1218,6 +1250,8 @@ function renderPagination(key, total, totalPages) {
     bundles: "bundlesPagination",
     recommendations: "recommendationsPagination",
     checkoutAddons: "checkoutAddonsPagination",
+    topicPackages: "topicPagination",
+    topicProducts: "topicProductPagination",
     discountProducts: "discountProductPagination",
     discountPreview: "discountPreviewPagination",
     orders: "orderPagination",
@@ -1265,6 +1299,8 @@ function renderPagedList(key) {
   const renderers = {
     products: renderProducts,
     discounts: renderDiscounts,
+    topicPackages: renderTopicPackages,
+    topicProducts: renderTopicProducts,
     discountProducts: renderDiscountProducts,
     discountPreview: renderDiscountReview,
     orders: renderOrders,
