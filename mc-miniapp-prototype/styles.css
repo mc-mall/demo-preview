@@ -5413,7 +5413,7 @@ body {
 .bundle-options { display: grid; margin: 0 0 12px; }
 .bundle-option {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
+  grid-template-columns: 80px minmax(0, 1fr);
   align-items: start;
   gap: 10px;
   padding: 11px 0;
@@ -5526,5 +5526,5 @@ body {
 @media (max-width: 360px) {
   .home-bundle-card { grid-template-columns: 78px minmax(0, 1fr) 10px; gap: 8px; }
   .merch-summary-item { flex-wrap: wrap; }
-  .bundle-option { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
+  .bundle-option { gap: 8px; }
 }
