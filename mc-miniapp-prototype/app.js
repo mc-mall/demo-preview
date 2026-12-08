@@ -788,8 +788,8 @@ function renderDetail() {
   bindRecommendations();
 }
 
-function cartWithLine(line, replaced = null, retainCheckout = false) {
-  const next = cart.filter((item) => item !== replaced);
+function cartWithLine(line, replaced = null, retainCheckout = false, current = cart) {
+  const next = current.filter((item) => item !== replaced);
   const specs = JSON.stringify(Object.entries(line.specs || {}).sort());
   const match = next.findIndex((item) => item.productId === line.productId && item.skuId === line.skuId &&
     JSON.stringify(Object.entries(item.specs || {}).sort()) === specs && !(retainCheckout && checkoutLines.includes(item)));
@@ -799,7 +799,11 @@ function cartWithLine(line, replaced = null, retainCheckout = false) {
 }
 
 function saveCartLine(line, replaced = null, notify = true, retainCheckout = false) {
-  const next = cartWithLine(line, replaced, retainCheckout);
+  return saveCartLines([line], replaced, notify, retainCheckout);
+}
+
+function saveCartLines(lines, replaced = null, notify = true, retainCheckout = false) {
+  const next = lines.reduce((current, line) => cartWithLine(line, replaced, retainCheckout, current), cart);
   const issue = stockIssue(quoteCartLines(next));
   if (issue) {
     if (notify) showToast(issue);

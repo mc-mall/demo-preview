@@ -57,6 +57,7 @@ function topicCatalogProducts() {
 
 let activeTopicId = "";
 let topicAudience = "all";
+const topicOrderDrafts = new Map();
 
 function publishedTopics() {
   let records;
@@ -102,13 +103,12 @@ function renderHomeTopics() {
   }));
 }
 
-function topicItemMarkup(item, topic, audiences, campaigns, now) {
+function topicItemMarkup(item, audiences, campaigns, now) {
   const catalogProduct = getProduct(item.productId);
   const product = catalogProduct?.bundle ? null : catalogProduct;
   const available = Boolean(product?.skus.some((sku) => isSellable(product, sku)));
   const name = product?.name || item.name || "商品暂不可用";
   const quantity = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
-  const required = topic.type === "学校" && item.required;
   const audienceLabel = topicAudience === "all" && item.audience !== "all" ? audiences[item.audience] : "";
   const quote = available && listingQuote(product, campaigns, now);
 
@@ -117,7 +117,6 @@ function topicItemMarkup(item, topic, audiences, campaigns, now) {
     <div class="topic-item-info">
       ${product ? `<button class="topic-item-name" type="button" data-product="${escapeHtml(product.id)}">${escapeHtml(name)}</button>` : `<strong>${escapeHtml(name)}</strong>`}
       <span class="topic-item-tags">
-        ${required ? '<span class="topic-required">入学必备</span>' : ""}
         ${audienceLabel ? `<span>${audienceLabel}</span>` : ""}
         ${available && product.status === "预售" ? statusBadge("预售") : ""}
         <span>建议数量 ${quantity}</span>
@@ -149,30 +148,26 @@ function renderTopicActivity() {
   const now = Date.now();
   const bundles = school && topicAudience === "all"
     ? bundleProducts().filter((product) => product.unitIds.includes(record.unitId)) : [];
-  const group = (title, items) => items.length ? `
-    <section class="topic-group">
-      <h3>${title}</h3>
-      <div>${items.map((item) => topicItemMarkup(item, topic, audiences, campaigns, now)).join("")}</div>
-    </section>` : "";
-  const required = school ? filtered.filter((item) => item.required) : [];
-  const optional = school ? filtered.filter((item) => !item.required) : filtered;
+  const order = school && filtered.length ? renderTopicOrder(filtered, audiences, campaigns, now) : "";
 
   container.innerHTML = `
-    <header class="topic-hero ${school ? "school-topic" : ""}">
+    <header class="${school ? "topic-order-title" : "topic-hero"}">
       <div>
         <span>${escapeHtml(topic.unitName)}</span>
         <h2>${escapeHtml(topic.name)}</h2>
         ${topic.description ? `<p>${escapeHtml(topic.description)}</p>` : ""}
       </div>
-      ${school ? `<img src="${topicHeroImage}" alt="" />` : ""}
     </header>
     ${topic.items.some((item) => item.audience === "male" || item.audience === "female") ? `
       <div class="topic-audiences" role="group" aria-label="适用清单">
         ${Object.entries(audiences).map(([value, label]) => `
           <button type="button" data-topic-audience="${value}" aria-pressed="${String(topicAudience === value)}">${label}</button>`).join("")}
       </div>` : ""}
-    ${group("入学必备", required)}
-    ${group(school ? "按需选购" : "选购清单", optional)}
+    ${order}
+    ${!school && filtered.length ? `<section class="topic-group">
+      <h3>选购清单</h3>
+      <div>${filtered.map((item) => topicItemMarkup(item, audiences, campaigns, now)).join("")}</div>
+    </section>` : ""}
     ${filtered.length ? "" : '<div class="empty-state">这个清单暂无商品。</div>'}
     ${bundles.length ? `<section class="topic-group topic-bundles"><h3>本校固定套餐</h3><div class="home-bundles">${bundles.map(homeBundleCard).join("")}</div></section>` : ""}
   `;
@@ -184,10 +179,164 @@ function renderTopicActivity() {
     syncBrowseRoute();
   }));
   bindProductClicks();
+  const form = container.querySelector(".topic-order-form");
+  if (form) bindTopicOrder(form);
   container.querySelectorAll("[data-topic-buy]").forEach((button) => button.addEventListener("click", () => {
     openMerchSkuDialog(getProduct(button.dataset.topicBuy), {
       suggestedQuantity: Number(button.dataset.quantity),
       successMessage: "已加入购物车",
     });
   }));
+}
+
+function renderTopicOrder(items, audiences, campaigns, now) {
+  const draft = topicOrderDrafts.get(activeTopicId);
+  const table = (title, rows) => rows.length ? `
+    <table class="topic-order-table">
+      <caption>${title}</caption>
+      <colgroup><col class="topic-order-product-col"><col class="topic-order-price-col">
+        <col class="topic-order-suggested-col"><col class="topic-order-size-col"><col class="topic-order-qty-col"></colgroup>
+      <thead><tr>
+        <th scope="col">商品</th><th scope="col">单价<span>MOP</span></th><th scope="col">建议<br>数量</th>
+        <th scope="col">尺码</th><th scope="col">数量</th>
+      </tr></thead>
+      <tbody>${rows.map((item) => topicOrderRow(item, audiences, campaigns, now, draft?.get(item.productId))).join("")}</tbody>
+    </table>` : "";
+
+  return `
+    <form class="topic-order-form" novalidate>
+      ${table("入学必备", items.filter((item) => item.required))}
+      ${table("按需选购", items.filter((item) => !item.required))}
+      <div class="topic-order-footer">
+        <p class="topic-order-error" role="alert" hidden></p>
+        <div class="topic-order-summary">
+          <output aria-live="polite"><span data-topic-count>已选 0 件</span><strong data-topic-subtotal>MOP 0</strong></output>
+          <button class="primary-action" type="submit" disabled>加入购物车</button>
+        </div>
+      </div>
+    </form>`;
+}
+
+function topicOrderRow(item, audiences, campaigns, now, selection) {
+  const product = getProduct(item.productId);
+  const skus = product && !product.bundle ? product.skus : [];
+  const available = skus.some((sku) => isSellable(product, sku));
+  const name = product?.name || item.name || "商品暂不可用";
+  const suggested = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1;
+  const audience = topicAudience === "all" ? audiences[item.audience] : "";
+  const quote = available && listingQuote(product, campaigns, now);
+  const { options } = merchSkuLabels(skus);
+  const skuId = selection?.skuId ?? (available && skus.length === 1 ? skus[0].id : "");
+
+  return `<tr data-topic-row="${escapeHtml(item.productId)}">
+    <th scope="row">
+      <div class="topic-order-product">
+        ${product ? `<img src="${escapeHtml(product.thumb)}" loading="lazy" alt="" />` : ""}
+        <div>
+          ${product ? `<button class="topic-item-name" type="button" data-product="${escapeHtml(product.id)}">${escapeHtml(name)}</button>` : escapeHtml(name)}
+          ${audience && item.audience !== "all" ? `<small>${audience}</small>` : ""}
+          ${product?.status === "预售" ? `<small>预售${product.eta ? ` · ${escapeHtml(product.eta)}` : ""}</small>` : ""}
+        </div>
+      </div>
+    </th>
+    <td data-topic-unit-price>${available ? `${quote.payable / 100}${quote.from}` : "—"}</td>
+    <td>${suggested}</td>
+    ${available ? `
+      <td>
+        <select data-topic-size aria-label="${escapeHtml(name)}尺码">
+          <option value="">请选择</option>
+          ${skus.map((sku, index) => {
+            const sellable = isSellable(product, sku);
+            return `<option value="${escapeHtml(sku.id)}"${sku.id === skuId && sellable ? " selected" : ""}
+              ${sellable ? "" : " disabled"}>${escapeHtml(options[index])}${sellable ? "" : "（缺货）"}</option>`;
+          }).join("")}
+        </select>
+      </td>
+      <td><input data-topic-qty type="number" min="0" step="1" inputmode="numeric" placeholder="—"
+        value="${escapeHtml(selection?.quantity || "")}" aria-label="${escapeHtml(name)}数量"></td>`
+      : '<td colspan="2" class="topic-unavailable">暂不可购买</td>'}
+  </tr>`;
+}
+
+function bindTopicOrder(form) {
+  const draft = topicOrderDrafts.get(activeTopicId) || new Map();
+  topicOrderDrafts.set(activeTopicId, draft);
+  const count = form.querySelector("[data-topic-count]");
+  const subtotal = form.querySelector("[data-topic-subtotal]");
+  const message = form.querySelector(".topic-order-error");
+  const submit = form.querySelector("button[type='submit']");
+  const rows = Array.from(form.querySelectorAll("[data-topic-qty]"), (quantity) => {
+    const row = quantity.closest("tr");
+    return {
+      quantity,
+      size: row.querySelector("[data-topic-size]"),
+      price: row.querySelector("[data-topic-unit-price]"),
+      product: getProduct(row.dataset.topicRow),
+    };
+  });
+
+  function collectOrder() {
+    let total = 0;
+    let pieces = 0;
+    let hasQuantity = false;
+    let issue;
+    const lines = [];
+    const campaigns = StoreDiscounts.read();
+    const now = Date.now();
+    for (const { product, size, quantity, price } of rows) {
+      const sku = product.skus.find((option) => option.id === size.value);
+      const listing = listingQuote(product, campaigns, now);
+      const quote = sku && skuQuote(sku, listing.campaign);
+      price.textContent = quote ? String(quote.payable / 100) : `${listing.payable / 100}${listing.from}`;
+      const qty = quantity.value === "" ? 0 : quantity.valueAsNumber;
+      if (qty === 0 && !quantity.validity.badInput) continue;
+      hasQuantity = true;
+      if (!Number.isSafeInteger(qty) || qty < 1) {
+        issue ??= { field: quantity, text: `请填写「${product.name}」的有效数量。` };
+        continue;
+      }
+      if (!isSellable(product, sku)) {
+        issue ??= { field: size, text: `请选择「${product.name}」可购买的尺码。` };
+        continue;
+      }
+      if (qty > sku.stock) {
+        issue ??= { field: quantity, text: `「${product.name}」所选尺码库存不足。` };
+        continue;
+      }
+      lines.push({ productId: product.id, skuId: sku.id, qty });
+      pieces += qty;
+      total += quote.payable * qty;
+    }
+    submit.disabled = !hasQuantity;
+    count.textContent = `已选 ${pieces} 件`;
+    subtotal.textContent = money(total / 100);
+    return { lines, issue };
+  }
+
+  form.addEventListener("input", (event) => {
+    const row = rows.find(({ size, quantity }) => event.target === size || event.target === quantity);
+    if (!row) return;
+    draft.set(row.product.id, { skuId: row.size.value, quantity: row.quantity.value });
+    form.querySelector("[aria-invalid='true']")?.removeAttribute("aria-invalid");
+    message.hidden = true;
+    collectOrder();
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const { lines, issue } = collectOrder();
+    const error = issue?.text || (lines.length ? saveCartLines(lines, null, false) : "");
+    message.hidden = !error;
+    message.textContent = error;
+    if (issue) {
+      issue.field.setAttribute("aria-invalid", "true");
+      issue.field.focus();
+    }
+    if (error || !lines.length) return;
+    for (const { productId } of lines) draft.delete(productId);
+    renderTopicActivity();
+    showToast("已加入购物车");
+  });
+
+  collectOrder();
 }
