@@ -377,59 +377,153 @@ function openMerchSkuDialog(product, { offer, current, onSave, choices = [], row
   dialog.showModal();
 }
 
-function renderCheckoutAddons({ offers, selections, addons, rows }) {
-  const host = $("#checkoutAddons");
-  if (!offers.size && !addons.length) {
-    host.innerHTML = "";
+function saveCheckoutAddons(selections) {
+  checkoutAddonSelections.set(checkoutSaleType, selections);
+  renderCheckout();
+}
+
+function showCheckoutAddonOffers(state = checkoutState(), message = "") {
+  const dialog = $("#checkoutAddonDialog");
+  const { offers, selections } = state;
+  if (!offers.size) {
+    if (dialog.open) dialog.close();
+    renderCheckout();
+    showToast("本单暂无可加购商品");
     return;
   }
-  const expired = addons.some((item) => !item.offer);
-  host.innerHTML = `
-    <section class="checkout-addons" aria-labelledby="checkoutAddonTitle">
-      <h3 id="checkoutAddonTitle">结算加购 <small>可选</small></h3>
-      ${checkoutSaleType === "预售" && offers.size ? `<p class="merch-note">${presaleAddonNote}</p>` : ""}
-      ${expired ? '<p class="merch-error" role="status">部分配件已失去加购资格。请移除，或转入购物车按普通商品结算。</p>' : ""}
-      <div class="merch-product-list">
-        ${[...offers.values()].map(({ product, price, limit }) => `<div class="merch-product addon-offer">
-          <img src="${product.thumb}" alt="" />
-          <span><strong>${escapeHtml(product.name)}</strong><b>${money(price / 100)}</b> <del>${money(product.skus[0].price)}</del><small>每单限 ${limit} 件优惠</small></span>
-          <button type="button" class="small-action" data-pick-addon="${product.id}">选加购</button>
-        </div>`).join("")}
+
+  $("#checkoutAddonDialogHint").textContent = checkoutSaleType === "预售"
+    ? presaleAddonNote + "。"
+    : "确认后直接加入本次订单。";
+  const status = $("#checkoutAddonDialogStatus");
+  status.textContent = message;
+  status.hidden = !message;
+  const cards = $("#checkoutAddonOfferCards");
+  cards.innerHTML = [...offers.values()].map(({ product, price, limit }) => {
+    const skus = product.skus.filter((sku) => isSellable(product, sku));
+    return `<article class="checkout-addon-offer" data-addon-offer="${product.id}">
+      <div class="checkout-addon-offer-image">
+        <img src="${product.thumb}" alt="" />
       </div>
-      ${addons.length ? `<div class="chosen-addons">
-        <h4>已选配件</h4>
-        ${addons.map((item, index) => `<div class="summary-item merch-summary-item">
-          <span>${escapeHtml(item.product.name)}
-            <br><small>${escapeHtml(item.sku.spec)}</small>
-            <br><small>${item.offer ? addonPriceDetails(item) : "加购优惠已失效"}</small>
-          </span>
-          <span class="merch-summary-end">
-            ${item.offer ? `<strong>${money(item.total / 100)}</strong>` : ""}
-            <span class="addon-edit-actions">
-              ${item.offer ? `<button type="button" class="small-action" data-edit-addon="${index}">修改</button>` :
-        `<button type="button" class="small-action" data-convert-addon="${index}">转入购物车</button>`}
-              <button type="button" class="small-action" data-remove-addon="${index}">移除</button>
-            </span>
-          </span>
-        </div>`).join("")}
-      </div>` : ""}
-    </section>`;
-  const setSelections = (next) => {
-    checkoutAddonSelections.set(checkoutSaleType, next);
-    renderCheckout();
-  };
-  const open = (offer, current) => openMerchSkuDialog(offer.product, { offer, current, choices: selections, rows, onSave: setSelections });
-  host.querySelectorAll("[data-pick-addon]").forEach((button) => button.addEventListener("click", () => {
-    open(offers.get(button.dataset.pickAddon));
-  }));
-  host.querySelectorAll("[data-edit-addon]").forEach((button) => button.addEventListener("click", () => {
+      <div class="checkout-addon-offer-body">
+        <h4>${escapeHtml(product.name)}</h4>
+        <div class="checkout-addon-offer-price">
+          <strong>${money(price / 100)}</strong><del data-offer-regular></del>
+          <span>每单前 ${limit} 件享优惠</span>
+        </div>
+        <div class="checkout-addon-offer-fields">
+          <label><span>规格</span><select data-offer-sku>
+            ${skus.length > 1 ? '<option value="">请选择规格</option>' : ""}
+            ${skus.map((sku) => `<option value="${sku.id}">${escapeHtml(sku.spec)}</option>`).join("")}
+          </select></label>
+          <label><span>数量</span><input data-offer-qty type="number" min="1" step="1" inputmode="numeric" value="1" /></label>
+        </div>
+        <p class="checkout-addon-offer-total" data-offer-total aria-live="polite"></p>
+        <p class="merch-error" data-offer-error role="status" hidden></p>
+        <button class="primary-action block" type="button" data-confirm-addon>加入本单</button>
+      </div>
+    </article>`;
+  }).join("");
+
+  cards.querySelectorAll("[data-addon-offer]").forEach((card) => {
+    const productId = card.dataset.addonOffer;
+    const offer = offers.get(productId);
+    const sku = card.querySelector("[data-offer-sku]");
+    const qty = card.querySelector("[data-offer-qty]");
+    const total = card.querySelector("[data-offer-total]");
+    const regular = card.querySelector("[data-offer-regular]");
+    const error = card.querySelector("[data-offer-error]");
+    const confirm = card.querySelector("[data-confirm-addon]");
+    const getLine = () => ({ productId, skuId: sku.value, qty: Number(qty.value) });
+    let displayed;
+    const preview = () => {
+      const line = getLine();
+      const prices = offer.product.skus.filter((sku) => isSellable(offer.product, sku)).map((sku) => sku.price);
+      const regularPrice = line.skuId ? getSku(offer.product, line.skuId).price : Math.min(...prices);
+      regular.textContent = money(regularPrice) + (!line.skuId && Math.max(...prices) !== regularPrice ? " 起" : "");
+      confirm.disabled = !line.skuId || !Number.isInteger(line.qty) || line.qty < 1;
+      error.hidden = true;
+      if (confirm.disabled) {
+        displayed = null;
+        total.textContent = "";
+        return;
+      }
+      displayed = pricedAddons([...selections, line], offers).at(-1);
+      total.textContent = `${addonPriceDetails(displayed)} · 小计 ${money(displayed.total / 100)}`;
+    };
+    sku.onchange = preview;
+    qty.oninput = preview;
+    confirm.onclick = () => {
+      const refreshed = checkoutState();
+      const activeOffer = refreshed.offers.get(productId);
+      const line = getLine();
+      const next = [...refreshed.selections, line];
+      const updated = pricedAddons(next, refreshed.offers).at(-1);
+      if (!activeOffer || offer.groupId !== activeOffer.groupId || offer.price !== activeOffer.price ||
+          offer.limit !== activeOffer.limit || displayed.total !== updated.total ||
+          displayed.discounted !== updated.discounted || displayed.regular !== updated.regular) {
+        showCheckoutAddonOffers(refreshed, "加购优惠有变动，请重新确认。");
+        return;
+      }
+      const issue = stockIssue([...refreshed.rows, ...quoteCartLines(next)]);
+      if (issue) {
+        error.textContent = issue;
+        error.hidden = false;
+        return;
+      }
+      dialog.close();
+      saveCheckoutAddons(next);
+      $("#checkoutItems").scrollIntoView({ block: "start" });
+      showToast("配件已加入本单");
+    };
+    preview();
+  });
+
+  const nav = $("#checkoutAddonOfferNav");
+  nav.hidden = offers.size < 2;
+  nav.querySelectorAll("[data-addon-slide]").forEach((button) => {
+    button.onclick = () => cards.scrollBy({ left: Number(button.dataset.addonSlide) * cards.clientWidth });
+  });
+  if (!dialog.open) dialog.showModal();
+  cards.scrollTo({ left: 0, behavior: "instant" });
+}
+
+function renderCheckoutAddons({ offers, selections, addons, rows }) {
+  const host = $("#checkoutAddons");
+  host.innerHTML = offers.size ? `<div class="checkout-addon-entry">
+    <span id="checkoutAddonTitle">结算加购</span>
+    <button type="button" class="small-action" data-open-checkout-addons aria-haspopup="dialog">查看加购商品</button>
+  </div>` : "";
+  host.querySelector("[data-open-checkout-addons]")?.addEventListener("click", () => showCheckoutAddonOffers());
+
+  if (!addons.length && !(checkoutSaleType === "预售" && offers.size)) return;
+  const items = $("#checkoutItems");
+  items.insertAdjacentHTML("beforeend", `
+    ${checkoutSaleType === "预售" && offers.size ? `<p class="merch-note">${presaleAddonNote}</p>` : ""}
+    ${addons.some((item) => !item.offer) ? '<p class="merch-error" role="status">部分配件已失去加购资格。请移除，或转入购物车按普通商品结算。</p>' : ""}
+    ${addons.map((item, index) => `<div class="summary-item merch-summary-item checkout-addon-item">
+      <span><small class="checkout-addon-tag">加购</small> ${escapeHtml(item.product.name)}
+        <br><small>${escapeHtml(item.sku.spec)} × ${item.qty}</small>
+        <br><small>${item.offer ? addonPriceDetails(item) : "加购优惠已失效"}</small>
+      </span>
+      <span class="merch-summary-end">
+        ${item.offer ? `<strong>${money(item.total / 100)}</strong>` : ""}
+        <span class="addon-edit-actions">
+          ${item.offer ? `<button type="button" class="small-action" data-edit-addon="${index}">修改</button>` :
+    `<button type="button" class="small-action" data-convert-addon="${index}">转入购物车</button>`}
+          <button type="button" class="small-action" data-remove-addon="${index}">移除</button>
+        </span>
+      </span>
+    </div>`).join("")}`);
+  items.querySelectorAll("[data-edit-addon]").forEach((button) => button.addEventListener("click", () => {
     const current = selections[Number(button.dataset.editAddon)];
-    open(offers.get(current.productId), current);
+    const offer = offers.get(current.productId);
+    openMerchSkuDialog(offer.product, { offer, current, choices: selections, rows, onSave: saveCheckoutAddons });
   }));
-  host.querySelectorAll("[data-remove-addon]").forEach((button) => button.addEventListener("click", () => {
-    setSelections(selections.filter((_, index) => index !== Number(button.dataset.removeAddon)));
+  items.querySelectorAll("[data-remove-addon]").forEach((button) => button.addEventListener("click", () => {
+    saveCheckoutAddons(selections.filter((_, index) => index !== Number(button.dataset.removeAddon)));
   }));
-  host.querySelectorAll("[data-convert-addon]").forEach((button) => button.addEventListener("click", () => {
+  items.querySelectorAll("[data-convert-addon]").forEach((button) => button.addEventListener("click", () => {
     const index = Number(button.dataset.convertAddon);
     const selection = selections[index];
     const issue = saveCartLine(selection, null, false, true);
@@ -437,7 +531,7 @@ function renderCheckoutAddons({ offers, selections, addons, rows }) {
       showToast(issue);
       return;
     }
-    setSelections(selections.filter((_, position) => position !== index));
+    saveCheckoutAddons(selections.filter((_, position) => position !== index));
     showToast("配件已转入购物车，按普通商品结算");
   }));
 }

@@ -408,6 +408,27 @@
     </form>
   </dialog>
 
+  <dialog id="checkoutAddonDialog" class="checkout-addon-dialog" aria-labelledby="checkoutAddonDialogTitle">
+    <div class="checkout-addon-dialog-header">
+      <div>
+        <h3 id="checkoutAddonDialogTitle">顺手加购</h3>
+        <p id="checkoutAddonDialogHint">选购本单可享优惠的配件。</p>
+      </div>
+      <form method="dialog">
+        <button class="close-btn" type="submit" aria-label="关闭加购弹窗" autofocus>×</button>
+      </form>
+    </div>
+    <p id="checkoutAddonDialogStatus" class="merch-error" role="status" hidden></p>
+    <div id="checkoutAddonOfferCards" class="checkout-addon-offer-cards" aria-label="可加购商品"></div>
+    <div class="checkout-addon-dialog-footer">
+      <form method="dialog"><button class="ghost-action" type="submit">跳过加购</button></form>
+      <div id="checkoutAddonOfferNav" class="merch-recommendation-nav" hidden>
+        <button type="button" data-addon-slide="-1" aria-label="上一个加购商品" aria-controls="checkoutAddonOfferCards">‹</button>
+        <button type="button" data-addon-slide="1" aria-label="下一个加购商品" aria-controls="checkoutAddonOfferCards">›</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog id="merchSkuDialog" class="sheet-dialog" aria-labelledby="merchSkuTitle">
     <form method="dialog">
       <button class="close-btn" value="cancel" aria-label="关闭">×</button>

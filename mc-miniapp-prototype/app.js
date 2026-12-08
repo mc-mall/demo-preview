@@ -305,6 +305,7 @@ let editingBundleLine = null;
 let checkoutLines = [];
 let checkoutSaleType = "";
 const checkoutAddonSelections = new Map();
+const checkoutAddonPrompts = new Set();
 let unitProductPriceAsc = true;
 
 const viewIds = [
@@ -910,6 +911,7 @@ function startCheckout(lines) {
   checkoutLines = lines;
   checkoutSaleType = saleType(getProduct(lines[0].productId));
   checkoutAddonSelections.clear();
+  checkoutAddonPrompts.clear();
   $("#buyerRemark").value = "";
   navigate("checkoutView", { backTo: activeView });
 }
@@ -983,6 +985,10 @@ function renderCheckout() {
   document.querySelectorAll("[data-delivery]").forEach((button) => {
     button.classList.toggle("active", button.dataset.delivery === selectedDelivery);
   });
+  if (state.offers.size && !checkoutAddonPrompts.has(checkoutSaleType)) {
+    checkoutAddonPrompts.add(checkoutSaleType);
+    showCheckoutAddonOffers(state);
+  }
 }
 
 function getCheckoutAddress() {
