@@ -166,6 +166,19 @@ function componentDetails(components, sets) {
     `${escapeHtml(product.name)} · ${escapeHtml(sku?.spec || "规格需重选")} × ${quantity * sets}`).join("<br>");
 }
 
+function bundleSkuLabels(skus) {
+  const values = skus.map((sku) => sku.spec.split(" / "));
+  if (values.length < 2 || values.some((parts) => parts.length !== values[0].length)) {
+    return { common: "", options: skus.map((sku) => sku.spec) };
+  }
+  const common = values[0].map((part, index) =>
+    index < values[0].length - 1 && values.every((parts) => parts[index] === part));
+  return {
+    common: values[0].filter((_, index) => common[index]).join(" · "),
+    options: values.map((parts) => parts.filter((_, index) => !common[index]).join(" · ")),
+  };
+}
+
 function renderBundleDetail(product) {
   const choices = bundleChoices(product);
   const sku = product.skus[0];
@@ -185,18 +198,29 @@ function renderBundleDetail(product) {
       ${product.details ? `<p class="bundle-description">${escapeHtml(product.details)}</p>` : ""}
       <h3 class="option-title">套餐组成与规格</h3>
       <div class="bundle-options">
-        ${choices.map(({ product: member, skus, quantity }) => `
-          <label class="bundle-option">
+        ${choices.map(({ product: member, skus, quantity }) => {
+          const { common, options } = bundleSkuLabels(skus);
+          const productId = escapeHtml(member.id);
+          return `<div class="bundle-option">
             <img src="${member.thumb}" alt="" />
-            <span><strong>${escapeHtml(member.name)}</strong><small>每套 ${quantity} 件</small></span>
-            <select data-bundle-spec="${member.id}" aria-label="${escapeHtml(member.name)}规格">
-              <option value="">请选择规格</option>
-              ${skus.map((sku) => {
-                const available = isSellable(member, sku) && sku.stock >= quantity * selectedQty;
-                return `<option value="${sku.id}" ${selectedBundleSpecs[member.id] === sku.id ? "selected" : ""} ${available ? "" : "disabled"}>${escapeHtml(sku.spec)}${available ? "" : "（库存不足）"}</option>`;
-              }).join("")}
-            </select>
-          </label>`).join("")}
+            <div class="bundle-option-content">
+              <strong>${escapeHtml(member.name)}</strong>
+              <small>每套 ${quantity} 件${common ? ` · ${escapeHtml(common)}` : ""}</small>
+              <div class="bundle-sku-list" role="group" aria-label="${escapeHtml(member.name)}规格">
+                ${skus.map((sku, index) => {
+                  const available = isSellable(member, sku) && sku.stock >= quantity * selectedQty;
+                  const skuId = escapeHtml(sku.id);
+                  return `<label class="bundle-sku">
+                    <input type="radio" id="bundle-sku-${productId}-${skuId}" name="bundle-sku-${productId}"
+                      data-bundle-spec="${productId}" value="${skuId}" ${selectedBundleSpecs[member.id] === sku.id ? "checked" : ""}
+                      aria-label="${escapeHtml(sku.spec)}${available ? "" : "，库存不足"}" ${available ? "" : "disabled"} />
+                    <span>${escapeHtml(options[index])}${available ? "" : "（库存不足）"}</span>
+                  </label>`;
+                }).join("") || '<small>暂无可选规格</small>'}
+              </div>
+            </div>
+          </div>`;
+        }).join("")}
       </div>
       <div class="quantity-row">
         <span>购买套数</span>
@@ -212,10 +236,10 @@ function renderBundleDetail(product) {
     </div>`;
   $("#productDetail").onchange = (event) => {
     if (event.target.dataset.bundleSpec === undefined) return;
-    const productId = event.target.dataset.bundleSpec;
-    selectedBundleSpecs[productId] = event.target.value;
+    const { id, value, dataset } = event.target;
+    selectedBundleSpecs[dataset.bundleSpec] = value;
     renderBundleDetail(product);
-    $("#productDetail").querySelector(`[data-bundle-spec="${productId}"]`)?.focus();
+    document.getElementById(id)?.focus({ preventScroll: true });
   };
   document.querySelectorAll("[data-bundle-qty]").forEach((button) => button.addEventListener("click", () => {
     selectedQty = Math.max(1, selectedQty + Number(button.dataset.bundleQty));
