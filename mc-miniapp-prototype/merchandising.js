@@ -257,22 +257,68 @@ function renderRecommendations(product) {
   if (!choices.length) return "";
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
-  return `<article class="detail-card merch-recommendations">
-    <h3>搭配推荐</h3>
-    <div class="merch-recommendation-grid">
-      ${choices.map((item) => `<div class="merch-recommendation-card">
-        <img src="${item.thumb}" alt="" />
-        <strong class="merch-recommendation-name">${escapeHtml(item.name)}</strong>
-        <div class="merch-recommendation-footer">
-          ${renderListingPrice(listingQuote(item, campaigns, now))}
-          <button class="merch-recommendation-cart" type="button" data-recommend="${item.id}"
-            aria-label="选购${escapeHtml(item.name)}" aria-haspopup="dialog" aria-controls="merchSkuDialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l1.8 10.1a2 2 0 0 0 1.7 1.7h7.9a2 2 0 0 0 1.9-1.4L21 7H6.1M9 20h.01M17 20h.01"/></svg>
-          </button>
-        </div>
+  const pages = [];
+  for (let index = 0; index < choices.length; index += 6) {
+    pages.push(choices.slice(index, index + 6));
+  }
+  return `<article class="detail-card merch-recommendations" aria-labelledby="merchRecommendationTitle">
+    <div class="merch-recommendation-header">
+      <h3 id="merchRecommendationTitle">搭配推荐</h3>
+      ${pages.length > 1 ? `<div class="merch-recommendation-nav">
+        <button type="button" data-recommend-page="-1" aria-controls="merchRecommendationPages" aria-label="上一页" aria-disabled="true">‹</button>
+        <span data-recommend-position role="status">1 / ${pages.length}</span>
+        <button type="button" data-recommend-page="1" aria-controls="merchRecommendationPages" aria-label="下一页">›</button>
+      </div>` : ""}
+    </div>
+    <div id="merchRecommendationPages" class="${pages.length > 1 ? "merch-recommendation-pages" : ""}">
+      ${pages.map((page) => `<div class="merch-recommendation-grid">
+        ${page.map((item) => `<div class="merch-recommendation-card">
+          <img src="${item.thumb}" alt="" />
+          <strong class="merch-recommendation-name">${escapeHtml(item.name)}</strong>
+          <div class="merch-recommendation-footer">
+            ${renderListingPrice(listingQuote(item, campaigns, now))}
+            <button class="merch-recommendation-cart" type="button" data-recommend="${item.id}"
+              aria-label="选购${escapeHtml(item.name)}" aria-haspopup="dialog" aria-controls="merchSkuDialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l1.8 10.1a2 2 0 0 0 1.7 1.7h7.9a2 2 0 0 0 1.9-1.4L21 7H6.1M9 20h.01M17 20h.01"/></svg>
+            </button>
+          </div>
+        </div>`).join("")}
       </div>`).join("")}
     </div>
   </article>`;
+}
+
+function bindRecommendations() {
+  const section = $(".merch-recommendations");
+  if (!section) return;
+  section.querySelectorAll("[data-recommend]").forEach((button) => {
+    button.addEventListener("click", () => openMerchSkuDialog(getProduct(button.dataset.recommend)));
+  });
+
+  const track = section.querySelector(".merch-recommendation-pages");
+  if (!track) return;
+  const pages = track.children.length;
+  const previous = section.querySelector('[data-recommend-page="-1"]');
+  const next = section.querySelector('[data-recommend-page="1"]');
+  const position = section.querySelector("[data-recommend-position]");
+  const currentPage = () => Math.round(track.scrollLeft / track.clientWidth);
+
+  track.addEventListener("scroll", () => {
+    const page = currentPage();
+    const label = `${page + 1} / ${pages}`;
+    if (position.textContent === label) return;
+    position.textContent = label;
+    previous.setAttribute("aria-disabled", String(page === 0));
+    next.setAttribute("aria-disabled", String(page === pages - 1));
+  }, { passive: true });
+
+  [previous, next].forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.getAttribute("aria-disabled") === "true") return;
+      const page = currentPage() + Number(button.dataset.recommendPage);
+      track.scrollTo({ left: page * track.clientWidth });
+    });
+  });
 }
 
 function openMerchSkuDialog(product, { offer, current, onSave, choices = [], rows = [] } = {}) {

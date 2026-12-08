@@ -771,9 +771,7 @@ function renderDetail() {
     if (issue) showToast(issue);
     else startCheckout([line]);
   });
-  $("#productDetail").querySelectorAll("[data-recommend]").forEach((button) => {
-    button.addEventListener("click", () => openMerchSkuDialog(getProduct(button.dataset.recommend)));
-  });
+  bindRecommendations();
 }
 
 function cartWithLine(line, replaced = null, retainCheckout = false) {

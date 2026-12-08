@@ -5489,7 +5489,49 @@ body {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.merch-recommendations h3 { margin: 0 0 10px; }
+.merch-recommendation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.merch-recommendation-header h3 { margin: 0; }
+.merch-recommendation-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.merch-recommendation-nav button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--brand);
+  font-size: 20px;
+  line-height: 1;
+}
+.merch-recommendation-nav button[aria-disabled="true"] {
+  color: var(--muted);
+  opacity: 0.45;
+  cursor: default;
+}
+.merch-recommendation-pages {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  align-items: start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.merch-recommendation-pages > .merch-recommendation-grid { scroll-snap-align: start; }
 .merch-recommendation-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
