@@ -1,6 +1,26 @@
 const topicStorageKey = "mc-mall-admin-topic-packages-v1";
 const topicHeroImage = "./assets/mc-campaign-hero.jpg";
-const topicDemoUnits = [{ id: "unit-boc", name: "中国银行澳门分行" }];
+const topicSchoolScenario = new URLSearchParams(location.search).get("topicDemo") === "10";
+const topicSampleSchools = [
+  { code: "PUICHING", id: "unit-pui-ching", name: "培正中学" },
+  { code: "HOKONG", id: "unit-ho-kong", name: "濠江中学" },
+  { code: "AOFONG", id: "unit-ao-fong", name: "澳坊中学" },
+  { code: "KEANGPENG", id: "unit-keang-peng", name: "镜平学校" },
+  { code: "KWONGTAI", id: "unit-kwong-tai", name: "澳门广大中学" },
+  { code: "YUETWAH", id: "unit-yuet-wah", name: "粤华中学" },
+  { code: "LUSO", id: "unit-luso", name: "中葡职业技术学校" },
+  { code: "LABOUR", id: "unit-labour", name: "劳校中学" },
+  { code: "SALESIAN", id: "unit-salesian", name: "慈幼中学" },
+];
+const topicSampleUniforms = [
+  { code: "SHIRT", name: "夏季短袖衬衫", quantity: 2, audience: "all", price: 138, image: "p003.svg" },
+  { code: "SHORTS", name: "夏季校服短裤", quantity: 2, audience: "male", price: 118, image: "p005.svg" },
+  { code: "SKIRT", name: "夏季校服裙", quantity: 2, audience: "female", price: 158, label: "校服裙" },
+];
+const topicDemoUnits = [
+  { id: "unit-boc", name: "中国银行澳门分行" },
+  ...(topicSchoolScenario ? topicSampleSchools : []),
+];
 
 const demoTopic = {
   id: "school-sjs-intake",
@@ -25,6 +45,26 @@ const demoTopic = {
   },
 };
 
+function topicScenarioRecords() {
+  return [demoTopic, ...topicSampleSchools.map((school) => ({
+    id: `school-${school.code.toLowerCase()}-intake`,
+    unitId: school.id,
+    storeId: StoreDiscounts.demoStoreId,
+    status: "published",
+    publishedPreview: {
+      name: "新生入学选购",
+      type: "学校",
+      unitName: school.name,
+      items: topicSampleUniforms.map((uniform) => ({
+        productId: `spu-topic-${school.code.toLowerCase()}-${uniform.code.toLowerCase()}`,
+        quantity: uniform.quantity,
+        audience: uniform.audience,
+        required: true,
+      })),
+    },
+  }))];
+}
+
 function topicCatalogProducts() {
   const school = "unit-sjs";
   const enterprise = "unit-boc";
@@ -41,6 +81,17 @@ function topicCatalogProducts() {
     { code: "BOC-SHIRT-F", name: "中银女款长袖工衣衬衫", label: "衬衫", unit: enterprise, category: uniforms, price: 168, specs: ["S", "M", "L"] },
     { code: "BOC-TROUSERS", name: "中银通用工衣长裤", label: "长裤", unit: enterprise, category: sportswear, price: 198, specs: ["S", "M", "L"] },
   ];
+  if (topicSchoolScenario) {
+    for (const school of topicSampleSchools) {
+      entries.push(...topicSampleUniforms.map((uniform) => ({
+        ...uniform,
+        code: `${school.code}-${uniform.code}`,
+        unit: school.id,
+        category: uniforms,
+        specs: ["130", "140", "150"],
+      })));
+    }
+  }
   return entries.map(({ code, name, label, unit, category, price, specs, image }) => {
     const id = "spu-topic-" + code.toLowerCase();
     const thumb = image ? schoolArt + image : makeThumb("#e6f4ff", "#1769A8", label);
@@ -57,9 +108,11 @@ function topicCatalogProducts() {
 
 let activeTopicId = "";
 let topicAudience = "all";
+let topicSourceView = "homeView";
 const topicOrderDrafts = new Map();
 
 function publishedTopics() {
+  if (topicSchoolScenario) return topicScenarioRecords();
   let records;
   try {
     const raw = localStorage.getItem(topicStorageKey);
@@ -76,31 +129,101 @@ function publishedTopics() {
 function writeTopicRoute(params) {
   params.set("topic", activeTopicId);
   if (topicAudience !== "all") params.set("audience", topicAudience);
+  if (topicSourceView === "topicDirectoryView") params.set("topicFrom", "schools");
 }
 
 function readTopicRoute(params) {
   activeTopicId = params.get("topic") || "";
+  topicSourceView = params.get("topicFrom") === "schools" ? "topicDirectoryView" : "homeView";
   topicAudience = ["male", "female"].includes(params.get("audience")) ? params.get("audience") : "all";
+}
+
+function openTopicActivity(id, source) {
+  activeTopicId = id;
+  topicAudience = "all";
+  topicSourceView = source;
+  navigate("topicView", { backTo: source });
+}
+
+function schoolTopics(topics) {
+  const bySchool = new Map();
+  for (const topic of topics) {
+    const { publishedPreview: { type, unitName } } = topic;
+    if (type !== "学校") continue;
+    const unit = units.find(({ id }) => id === topic.unitId);
+    const name = unitName?.trim() || unit?.name;
+    if (!name) continue;
+    const key = topic.unitId || schoolSearchKey(name);
+    // The published feed is ordered by most recently updated.
+    if (!bySchool.has(key)) bySchool.set(key, { topic, name, code: unit?.code || "" });
+  }
+  return [...bySchool.values()];
 }
 
 function renderHomeTopics() {
   const topics = publishedTopics();
-  $("#homeTopicSection").hidden = topics.length === 0;
+  const schools = schoolTopics(topics);
+  const otherTopics = topics.filter(({ publishedPreview }) => publishedPreview.type !== "学校");
+  $("#homeTopicSection").hidden = !schools.length && !otherTopics.length;
   const container = $("#homeTopics");
-  container.innerHTML = topics.map(({ id, publishedPreview: topic }) => `
-    <button class="home-topic-card ${topic.type === "学校" ? "school-topic" : ""}" type="button" data-topic-id="${escapeHtml(id)}">
-      <span class="home-topic-info">
-        <small>${escapeHtml(topic.unitName)}</small>
-        <strong>${escapeHtml(topic.name)}</strong>
-        <span>查看选购清单 <span aria-hidden="true">›</span></span>
-      </span>
-      ${topic.type === "学校" ? `<img src="${topicHeroImage}" alt="" />` : ""}
-    </button>`).join("");
+  container.innerHTML = `
+    ${schools.length ? `<div class="home-school-topics">
+      <button class="home-topic-card school-topic" type="button" data-topic-directory>
+        <span class="home-topic-info">
+          <strong>新生入学选购</strong>
+          <small>${schools.length} 所学校已开放${topicSchoolScenario ? " · 演示" : ""}</small>
+          <span>查找学校 <span aria-hidden="true">›</span></span>
+        </span>
+        <img src="${topicHeroImage}" alt="" />
+      </button>
+      <ul class="home-topic-schools" aria-label="学校快捷入口">
+        ${schools.slice(0, 3).map(({ topic, name }) => `<li>
+          <button type="button" data-topic-id="${escapeHtml(topic.id)}">${escapeHtml(name)} <span aria-hidden="true">›</span></button>
+        </li>`).join("")}
+      </ul>
+    </div>` : ""}
+    ${otherTopics.map(({ id, publishedPreview: topic }) => `
+      <button class="home-topic-card" type="button" data-topic-id="${escapeHtml(id)}">
+        <span class="home-topic-info">
+          <small>${escapeHtml(topic.unitName)}</small>
+          <strong>${escapeHtml(topic.name)}</strong>
+          <span>查看选购清单 <span aria-hidden="true">›</span></span>
+        </span>
+      </button>`).join("")}
+  `;
+  container.querySelector("[data-topic-directory]")?.addEventListener("click", () => {
+    $("#topicSchoolSearch").value = "";
+    navigate("topicDirectoryView", { backTo: "homeView" });
+  });
   container.querySelectorAll("[data-topic-id]").forEach((button) => button.addEventListener("click", () => {
-    activeTopicId = button.dataset.topicId;
-    topicAudience = "all";
-    navigate("topicView", { backTo: "homeView" });
+    openTopicActivity(button.dataset.topicId, "homeView");
   }));
+}
+
+const schoolSearchVariants = {
+  聖: "圣", 區: "区", 學: "学", 門: "门", 廣: "广", 華: "华", 鏡: "镜",
+  勞: "劳", 職: "职", 業: "业", 術: "术", 體: "体", 選: "选", 購: "购",
+};
+
+function schoolSearchKey(value) {
+  const text = String(value || "").normalize("NFKC").replace(/\s/gu, "").toLowerCase();
+  return Array.from(text, (character) => schoolSearchVariants[character] || character).join("");
+}
+
+function renderTopicDirectory() {
+  const schools = schoolTopics(publishedTopics());
+  const keyword = schoolSearchKey($("#topicSchoolSearch").value);
+  const matches = schools.filter(({ topic, name, code }) =>
+    [name, topic.publishedPreview.name, code].some((field) => schoolSearchKey(field).includes(keyword)));
+  matches.sort((left, right) => left.name.localeCompare(right.name, "zh-Hant"));
+  $("#topicSchoolCount").textContent = keyword ? `找到 ${matches.length} 所学校`
+    : `${schools.length} 所学校已开放入学选购${topicSchoolScenario ? " · 演示" : ""}`;
+  $("#topicSchoolList").innerHTML = matches.map(({ topic, name }) => `<li>
+    <button type="button" data-topic-id="${escapeHtml(topic.id)}">
+      <strong>${escapeHtml(name)}</strong>
+      <span aria-hidden="true">›</span>
+    </button>
+  </li>`).join("") || `<li class="empty-state">${keyword ? "没有匹配的学校，请尝试学校简称。" : "暂无开放入学选购的学校。"}</li>`;
 }
 
 function topicItemMarkup(item, audiences, campaigns, now) {
@@ -136,8 +259,9 @@ function renderTopicActivity() {
   const record = publishedTopics().find(({ id }) => id === activeTopicId);
   const topic = record?.publishedPreview;
   if (!topic) {
-    container.innerHTML = '<div class="empty-state topic-empty">该专题暂不可查看。<button class="text-btn" type="button" data-topic-home>返回首页</button></div>';
-    container.querySelector("[data-topic-home]").addEventListener("click", () => navigate("homeView"));
+    const backLabel = topicSourceView === "topicDirectoryView" ? "返回学校列表" : "返回首页";
+    container.innerHTML = `<div class="empty-state topic-empty">该专题暂不可查看。<button class="text-btn" type="button" data-topic-back>${backLabel}</button></div>`;
+    container.querySelector("[data-topic-back]").addEventListener("click", () => navigate(topicSourceView));
     return;
   }
 

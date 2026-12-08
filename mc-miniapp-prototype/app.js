@@ -312,6 +312,7 @@ let unitProductPriceAsc = true;
 
 const viewIds = [
   "homeView",
+  "topicDirectoryView",
   "topicView",
   "schoolView",
   "productListView",
@@ -423,6 +424,7 @@ function navigate(viewId, options = {}) {
 function renderCurrentView() {
   renderCartBadge();
   if (activeView === "homeView") renderHome();
+  if (activeView === "topicDirectoryView") renderTopicDirectory();
   if (activeView === "topicView") renderTopicActivity();
   if (activeView === "schoolView") renderSchools();
   if (activeView === "productListView") renderUnitProductList();
@@ -519,7 +521,7 @@ function openUnitProductList(unitId) {
   if (units.some(unit => unit.id === unitId)) openProductList({ unitId });
 }
 
-function syncBrowseRoute() {
+function syncBrowseRoute({ replace = false } = {}) {
   const params = new URLSearchParams({ view: activeView });
   if (["productListView", "detailView"].includes(activeView)) {
     if (selectedProductListUnitId) params.set("unitId", selectedProductListUnitId);
@@ -534,12 +536,15 @@ function syncBrowseRoute() {
     params.set("product", selectedProductId);
     params.set("back", detailSourceView);
   }
-  if (activeView === "topicView" || (activeView === "detailView" && detailSourceView === "topicView")) {
-    writeTopicRoute(params);
+  const isTopicRoute = activeView === "topicView" || (activeView === "detailView" && detailSourceView === "topicView");
+  if (isTopicRoute) writeTopicRoute(params);
+  if (activeView === "topicDirectoryView" || (isTopicRoute && topicSourceView === "topicDirectoryView")) {
+    const query = $("#topicSchoolSearch").value.trim();
+    if (query) params.set("schoolQ", query);
   }
   params.set("directory", directoryMode);
   const hash = `#${params}`;
-  if (location.hash !== hash) history.pushState(null, "", hash);
+  if (location.hash !== hash) history[replace ? "replaceState" : "pushState"](null, "", hash);
 }
 
 function restoreBrowseRoute() {
@@ -554,9 +559,9 @@ function restoreBrowseRoute() {
   unitProductPriceAsc = params.get("order") !== "desc";
   productListSourceView = ["homeView", "schoolView", "categoryView"].includes(params.get("source")) ? params.get("source") : "schoolView";
   listKind = ["bundles", "single"].includes(params.get("kind")) ? params.get("kind") : "all";
-  if (view === "topicView" || (view === "detailView" && params.get("back") === "topicView")) {
-    readTopicRoute(params);
-  }
+  const isTopicRoute = view === "topicView" || (view === "detailView" && params.get("back") === "topicView");
+  if (isTopicRoute) readTopicRoute(params);
+  if (isTopicRoute || view === "topicDirectoryView") $("#topicSchoolSearch").value = params.get("schoolQ") || "";
   if (view === "detailView") {
     const source = ["homeView", "productListView", "cartView", "topicView"].includes(params.get("back")) ? params.get("back") : "productListView";
     openProductDetail(getProduct(params.get("product")) || products[0], { fromRoute: true, backTo: source });
@@ -1522,7 +1527,19 @@ function bindEvents() {
     }
     navigate(button.dataset.tab);
   }));
-  $("#backBtn").addEventListener("click", () => navigate(activeView === "detailView" ? detailSourceView : previousView || "homeView"));
+  $("#backBtn").addEventListener("click", () => {
+    if (activeView === "topicDirectoryView") navigate("homeView");
+    else if (activeView === "topicView") navigate(topicSourceView);
+    else navigate(activeView === "detailView" ? detailSourceView : previousView || "homeView");
+  });
+  $("#topicSchoolSearch").addEventListener("input", () => {
+    renderTopicDirectory();
+    syncBrowseRoute({ replace: true });
+  });
+  $("#topicSchoolList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-topic-id]");
+    if (button) openTopicActivity(button.dataset.topicId, "topicDirectoryView");
+  });
   $("#loginShortcut").addEventListener("click", () => $("#loginDialog").showModal());
   $("#quickWechatLogin").addEventListener("click", () => {
     loggedIn = true;
@@ -1614,7 +1631,7 @@ function refreshDiscountSurface() {
 
 window.addEventListener("storage", (event) => {
   if ([StoreDiscounts.storageKey, merchandisingStorageKey].includes(event.key)) refreshDiscountSurface();
-  if ((event.key === topicStorageKey || event.key === null) && ["homeView", "topicView"].includes(activeView)) renderCurrentView();
+  if ((event.key === topicStorageKey || event.key === null) && ["homeView", "topicDirectoryView", "topicView"].includes(activeView)) renderCurrentView();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshDiscountSurface();
