@@ -469,9 +469,6 @@ function renderHome() {
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
   renderHomeTopics();
-  const bundles = bundleProducts();
-  $("#homeBundleSection").hidden = !bundles.length;
-  $("#homeBundles").innerHTML = bundles.map(homeBundleCard).join("");
   $("#featuredProducts").innerHTML = products.map((product) => renderProductCard(product, listingQuote(product, campaigns, now))).join("");
   $("#homeBanner [data-go]")?.addEventListener("click", (event) => navigate(event.currentTarget.dataset.go));
   bindProductClicks();
@@ -1576,7 +1573,6 @@ function bindEvents() {
   const openDirectory = mode => { directoryMode = mode; selectedUnitType = "全部"; $("#unitSearch").value = ""; navigate("schoolView"); };
   document.querySelectorAll("[data-directory]").forEach(button => button.addEventListener("click", () => openDirectory(button.dataset.directory)));
   document.querySelectorAll("[data-directory-entry]").forEach(button => button.addEventListener("click", () => openDirectory(button.dataset.directoryEntry)));
-  $("[data-home-packages]").addEventListener("click", () => openProductList({ kind: "bundles" }));
   document.querySelectorAll("[data-list-kind]").forEach((button) => button.addEventListener("click", () => {
     listKind = button.dataset.listKind;
     renderUnitProductList();

@@ -5335,22 +5335,6 @@ body {
 }
 
 /* 校服套餐、搭配推荐与结算加购 */
-.home-bundles { display: grid; gap: 10px; }
-.home-bundle-section .section-head { align-items: center; margin-bottom: 12px; }
-.home-bundle-card {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) 14px;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 110px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink);
-  text-align: left;
-}
 .bundle-art {
   display: flex;
   justify-content: center;
@@ -5367,13 +5351,6 @@ body {
   object-fit: contain;
 }
 .bundle-art img:only-child { width: 100%; }
-.home-bundle-card .bundle-art { height: 84px; border-radius: 8px; }
-.home-bundle-info { display: grid; gap: 4px; }
-.home-bundle-info strong { font-size: 15px; line-height: 1.4; }
-.home-bundle-info small, .home-bundle-arrow { color: var(--muted); }
-.home-bundle-info > span { font-weight: 700; color: var(--danger); }
-.home-bundle-info > span small { font-weight: 400; }
-.home-bundle-arrow { font-size: 22px; }
 
 .merch-tabs {
   display: flex;
@@ -5734,10 +5711,9 @@ body {
 .merch-picker-quantity .stepper button:focus-visible { outline-offset: -2px; }
 .merch-picker-quantity .stepper button:disabled { opacity: 0.45; cursor: not-allowed; }
 #merchSkuDialog .merch-price-preview { color: var(--danger); margin: 10px 0; font-size: 13px; }
-.merch-error[hidden], #homeBundleSection[hidden] { display: none; }
+.merch-error[hidden] { display: none; }
 
 @media (max-width: 360px) {
-  .home-bundle-card { grid-template-columns: 78px minmax(0, 1fr) 10px; gap: 8px; }
   .merch-summary-item { flex-wrap: wrap; }
   .bundle-option { gap: 8px; }
 }

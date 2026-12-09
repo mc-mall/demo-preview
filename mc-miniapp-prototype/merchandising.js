@@ -154,18 +154,6 @@ function bundleArtwork(product) {
   return `<span class="bundle-art">${sources.map((src) => `<img src="${escapeHtml(src)}" alt="" />`).join("")}</span>`;
 }
 
-function homeBundleCard(product) {
-  return `<button class="home-bundle-card" type="button" data-product="${escapeHtml(product.id)}">
-    ${bundleArtwork(product)}
-    <span class="home-bundle-info">
-      <small>${escapeHtml(getProductUnits(product))} · ${product.status === "预售" ? "预售" : "现货"}</small>
-      <strong>${escapeHtml(product.name)}</strong>
-      <span>${money(product.skus[0].price)} <small>/ 套</small></span>
-    </span>
-    <span class="home-bundle-arrow" aria-hidden="true">›</span>
-  </button>`;
-}
-
 function componentDetails(components, sets) {
   return components.map(({ product, sku, quantity }) =>
     `${escapeHtml(product.name)} · ${escapeHtml(sku?.spec || "规格需重选")} × ${quantity * sets}`).join("<br>");
