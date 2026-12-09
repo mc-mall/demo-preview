@@ -198,6 +198,8 @@ const products = [
   },
 ];
 
+const topicProducts = topicCatalogProducts();
+
 let orders = [
   {
     id: "ORD20260630018",
@@ -310,6 +312,8 @@ let unitProductPriceAsc = true;
 
 const viewIds = [
   "homeView",
+  "topicDirectoryView",
+  "topicView",
   "schoolView",
   "productListView",
   "categoryView",
@@ -344,11 +348,13 @@ function money(value) {
 }
 
 function getUnit(id) {
-  return units.find((unit) => unit.id === id) || units[0];
+  return units.find((unit) => unit.id === id) || topicDemoUnits.find((unit) => unit.id === id) || units[0];
 }
 
 function getProduct(id) {
-  return products.find((product) => product.id === id) || bundleProducts().find((bundle) => bundle.id === id);
+  return products.find((product) => product.id === id) ||
+    topicProducts.find((product) => product.id === id) ||
+    bundleProducts().find((bundle) => bundle.id === id);
 }
 
 function getSku(product, skuId) {
@@ -418,6 +424,8 @@ function navigate(viewId, options = {}) {
 function renderCurrentView() {
   renderCartBadge();
   if (activeView === "homeView") renderHome();
+  if (activeView === "topicDirectoryView") renderTopicDirectory();
+  if (activeView === "topicView") renderTopicActivity();
   if (activeView === "schoolView") renderSchools();
   if (activeView === "productListView") renderUnitProductList();
   if (activeView === "categoryView") renderCategory();
@@ -460,9 +468,7 @@ function renderHome() {
   `).join("");
   const campaigns = StoreDiscounts.read();
   const now = Date.now();
-  const bundles = bundleProducts();
-  $("#homeBundleSection").hidden = !bundles.length;
-  $("#homeBundles").innerHTML = bundles.map(homeBundleCard).join("");
+  renderHomeTopics();
   $("#featuredProducts").innerHTML = products.map((product) => renderProductCard(product, listingQuote(product, campaigns, now))).join("");
   $("#homeBanner [data-go]")?.addEventListener("click", (event) => navigate(event.currentTarget.dataset.go));
   bindProductClicks();
@@ -512,7 +518,7 @@ function openUnitProductList(unitId) {
   if (units.some(unit => unit.id === unitId)) openProductList({ unitId });
 }
 
-function syncBrowseRoute() {
+function syncBrowseRoute({ replace = false } = {}) {
   const params = new URLSearchParams({ view: activeView });
   if (["productListView", "detailView"].includes(activeView)) {
     if (selectedProductListUnitId) params.set("unitId", selectedProductListUnitId);
@@ -527,9 +533,15 @@ function syncBrowseRoute() {
     params.set("product", selectedProductId);
     params.set("back", detailSourceView);
   }
+  const isTopicRoute = activeView === "topicView" || (activeView === "detailView" && detailSourceView === "topicView");
+  if (isTopicRoute) writeTopicRoute(params);
+  if (activeView === "topicDirectoryView" || (isTopicRoute && topicSourceView === "topicDirectoryView")) {
+    const query = $("#topicSchoolSearch").value.trim();
+    if (query) params.set("schoolQ", query);
+  }
   params.set("directory", directoryMode);
   const hash = `#${params}`;
-  if (location.hash !== hash) history.pushState(null, "", hash);
+  if (location.hash !== hash) history[replace ? "replaceState" : "pushState"](null, "", hash);
 }
 
 function restoreBrowseRoute() {
@@ -544,8 +556,11 @@ function restoreBrowseRoute() {
   unitProductPriceAsc = params.get("order") !== "desc";
   productListSourceView = ["homeView", "schoolView", "categoryView"].includes(params.get("source")) ? params.get("source") : "schoolView";
   listKind = ["bundles", "single"].includes(params.get("kind")) ? params.get("kind") : "all";
+  const isTopicRoute = view === "topicView" || (view === "detailView" && params.get("back") === "topicView");
+  if (isTopicRoute) readTopicRoute(params);
+  if (isTopicRoute || view === "topicDirectoryView") $("#topicSchoolSearch").value = params.get("schoolQ") || "";
   if (view === "detailView") {
-    const source = ["homeView", "productListView", "cartView"].includes(params.get("back")) ? params.get("back") : "productListView";
+    const source = ["homeView", "productListView", "cartView", "topicView"].includes(params.get("back")) ? params.get("back") : "productListView";
     openProductDetail(getProduct(params.get("product")) || products[0], { fromRoute: true, backTo: source });
     return;
   }
@@ -775,8 +790,8 @@ function renderDetail() {
   bindRecommendations();
 }
 
-function cartWithLine(line, replaced = null, retainCheckout = false) {
-  const next = cart.filter((item) => item !== replaced);
+function cartWithLine(line, replaced = null, retainCheckout = false, current = cart) {
+  const next = current.filter((item) => item !== replaced);
   const specs = JSON.stringify(Object.entries(line.specs || {}).sort());
   const match = next.findIndex((item) => item.productId === line.productId && item.skuId === line.skuId &&
     JSON.stringify(Object.entries(item.specs || {}).sort()) === specs && !(retainCheckout && checkoutLines.includes(item)));
@@ -786,7 +801,11 @@ function cartWithLine(line, replaced = null, retainCheckout = false) {
 }
 
 function saveCartLine(line, replaced = null, notify = true, retainCheckout = false) {
-  const next = cartWithLine(line, replaced, retainCheckout);
+  return saveCartLines([line], replaced, notify, retainCheckout);
+}
+
+function saveCartLines(lines, replaced = null, notify = true, retainCheckout = false) {
+  const next = lines.reduce((current, line) => cartWithLine(line, replaced, retainCheckout, current), cart);
   const issue = stockIssue(quoteCartLines(next));
   if (issue) {
     if (notify) showToast(issue);
@@ -1505,7 +1524,19 @@ function bindEvents() {
     }
     navigate(button.dataset.tab);
   }));
-  $("#backBtn").addEventListener("click", () => navigate(activeView === "detailView" ? detailSourceView : previousView || "homeView"));
+  $("#backBtn").addEventListener("click", () => {
+    if (activeView === "topicDirectoryView") navigate("homeView");
+    else if (activeView === "topicView") navigate(topicSourceView);
+    else navigate(activeView === "detailView" ? detailSourceView : previousView || "homeView");
+  });
+  $("#topicSchoolSearch").addEventListener("input", () => {
+    renderTopicDirectory();
+    syncBrowseRoute({ replace: true });
+  });
+  $("#topicSchoolList").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-topic-id]");
+    if (button) openTopicActivity(button.dataset.topicId, "topicDirectoryView");
+  });
   $("#loginShortcut").addEventListener("click", () => $("#loginDialog").showModal());
   $("#quickWechatLogin").addEventListener("click", () => {
     loggedIn = true;
@@ -1542,7 +1573,6 @@ function bindEvents() {
   const openDirectory = mode => { directoryMode = mode; selectedUnitType = "全部"; $("#unitSearch").value = ""; navigate("schoolView"); };
   document.querySelectorAll("[data-directory]").forEach(button => button.addEventListener("click", () => openDirectory(button.dataset.directory)));
   document.querySelectorAll("[data-directory-entry]").forEach(button => button.addEventListener("click", () => openDirectory(button.dataset.directoryEntry)));
-  $("[data-home-packages]").addEventListener("click", () => openProductList({ kind: "bundles" }));
   document.querySelectorAll("[data-list-kind]").forEach((button) => button.addEventListener("click", () => {
     listKind = button.dataset.listKind;
     renderUnitProductList();
@@ -1592,11 +1622,12 @@ function refreshDiscountSurface() {
   if (Number.isFinite(boundary)) {
     discountRefreshTimer = setTimeout(refreshDiscountSurface, Math.min(boundary - now, 2_147_483_647));
   }
-  if (["homeView", "productListView", "detailView", "cartView"].includes(activeView)) renderCurrentView();
+  if (["homeView", "topicView", "productListView", "detailView", "cartView"].includes(activeView)) renderCurrentView();
 }
 
 window.addEventListener("storage", (event) => {
   if ([StoreDiscounts.storageKey, merchandisingStorageKey].includes(event.key)) refreshDiscountSurface();
+  if ((event.key === topicStorageKey || event.key === null) && ["homeView", "topicDirectoryView", "topicView"].includes(activeView)) renderCurrentView();
 });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshDiscountSurface();

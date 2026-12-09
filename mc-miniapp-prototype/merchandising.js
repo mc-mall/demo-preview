@@ -154,18 +154,6 @@ function bundleArtwork(product) {
   return `<span class="bundle-art">${sources.map((src) => `<img src="${escapeHtml(src)}" alt="" />`).join("")}</span>`;
 }
 
-function homeBundleCard(product) {
-  return `<button class="home-bundle-card" type="button" data-product="${escapeHtml(product.id)}">
-    ${bundleArtwork(product)}
-    <span class="home-bundle-info">
-      <small>${escapeHtml(getProductUnits(product))} · ${product.status === "预售" ? "预售" : "现货"}</small>
-      <strong>${escapeHtml(product.name)}</strong>
-      <span>${money(product.skus[0].price)} <small>/ 套</small></span>
-    </span>
-    <span class="home-bundle-arrow" aria-hidden="true">›</span>
-  </button>`;
-}
-
 function componentDetails(components, sets) {
   return components.map(({ product, sku, quantity }) =>
     `${escapeHtml(product.name)} · ${escapeHtml(sku?.spec || "规格需重选")} × ${quantity * sets}`).join("<br>");
@@ -326,7 +314,7 @@ function bindRecommendations() {
   });
 }
 
-function openMerchSkuDialog(product) {
+function openMerchSkuDialog(product, { suggestedQuantity = 1, successMessage = "搭配商品已加入购物车" } = {}) {
   const dialog = $("#merchSkuDialog");
   const skuOptions = $("#merchSkuOptions");
   const decrease = $("#merchQtyMinus");
@@ -345,7 +333,7 @@ function openMerchSkuDialog(product) {
     </label>`;
   }).join("");
 
-  let quantity = 1;
+  let quantity = Math.min(suggestedQuantity, defaultSku?.stock || 1);
   const getSkuChoice = () => {
     const selected = skuOptions.querySelector("input:checked")?.value;
     return product.skus.find((sku) => sku.id === selected);
@@ -386,7 +374,7 @@ function openMerchSkuDialog(product) {
       return;
     }
     dialog.close();
-    showToast("搭配商品已加入购物车");
+    showToast(successMessage);
   };
   renderPrice();
   dialog.showModal();
